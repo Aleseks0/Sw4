@@ -28,8 +28,13 @@ android {
     buildFeatures { compose = true }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(project(":core:parser"))
+    implementation(project(":core:tracking"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

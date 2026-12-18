@@ -4,6 +4,8 @@ import cz.balikomat.parser.Carrier
 import cz.balikomat.parser.MessageParser
 import cz.balikomat.parser.ParcelStatus
 import cz.balikomat.plus.security.PinCrypto
+import cz.balikomat.tracking.TrackingException
+import cz.balikomat.tracking.TrackingProvider
 import kotlinx.coroutines.flow.Flow
 
 /** Co se při zpracování zprávy změnilo, aby mohla aplikace poslat oznámení. */
@@ -104,7 +106,48 @@ class ParcelRepository(private val dao: ParcelDao, private val crypto: PinCrypto
         )
     }
 
-    suspend fun delete(id: Long) = dao.delete(id)
+    suspend fun delete(id: Long) {
+        dao.deleteEvents(id)
+        dao.delete(id)
+    }
+
+    fun observeEvents(parcelId: Long): Flow<List<TrackingEventEntity>> = dao.observeEvents(parcelId)
+
+    /**
+     * Zeptá se sledovací služby na všechny nedoručené zásilky. Chyba jedné zásilky nezastaví ostatní,
+     * jen trvalá chyba (např. špatný klíč) přeruší celé kolo.
+     * @throws TrackingException při trvalé chybě
+     */
+    suspend fun refreshTracking(provider: TrackingProvider): IngestResult {
+        val ready = mutableListOf<ParcelEntity>()
+        var transient: TrackingException? = null
+        for (p in dao.activeForTracking()) {
+            val result = try {
+                provider.fetch(p.number, firstTime = !p.trackingRegistered)
+            } catch (e: TrackingException) {
+                if (!e.retryable) throw e
+                transient = e
+                continue
+            }
+            val current = runCatching { ParcelStatus.valueOf(p.status) }.getOrDefault(ParcelStatus.UNKNOWN)
+            val merged = result.status?.takeIf { it.ordinal > current.ordinal } ?: current
+            val now = System.currentTimeMillis()
+            val updated = p.copy(
+                status = merged.name,
+                pinCipher = if (merged == ParcelStatus.DELIVERED) null else p.pinCipher,
+                trackingRegistered = true,
+                lastCheckedAt = now,
+                updatedAt = if (merged != current) now else p.updatedAt,
+            )
+            dao.update(updated)
+            if (result.events.isNotEmpty()) {
+                dao.replaceEvents(p.id, result.events.map { TrackingEventEntity(parcelId = p.id, time = it.timeMillis, text = it.text, location = it.location) })
+            }
+            if (merged == ParcelStatus.READY_FOR_PICKUP && current != ParcelStatus.READY_FOR_PICKUP) ready += updated
+        }
+        transient?.let { if (ready.isEmpty()) throw it }
+        return IngestResult(becameReady = ready)
+    }
 
     fun revealPin(p: ParcelEntity): String? = p.pinCipher?.let(crypto::decrypt)
 

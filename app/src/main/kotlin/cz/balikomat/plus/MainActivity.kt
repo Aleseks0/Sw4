@@ -90,6 +90,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 private fun AppRoot(vm: MainViewModel) {
     val nav = rememberNavController()
     val parcels by vm.parcels.collectAsState()
+    val trackingKeySet by vm.trackingKeySet.collectAsState()
     var showAdd by remember { mutableStateOf(false) }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -141,6 +142,11 @@ private fun AppRoot(vm: MainViewModel) {
                     onPaste = { text, done -> vm.ingestText(text, Source.PASTE, done) },
                     onConfirm = vm::confirm,
                     onIgnore = vm::ignore,
+                    trackingKeySet = trackingKeySet,
+                    trackingError = vm.trackingError,
+                    trackingLastRun = vm.trackingLastRun,
+                    onSaveKey = vm::saveTrackingKey,
+                    onRefresh = vm::refreshNow,
                 )
             }
             composable(Tab.CODES.route) {
@@ -154,8 +160,10 @@ private fun AppRoot(vm: MainViewModel) {
             composable("parcel/{id}") { entry ->
                 val id = entry.arguments?.getString("id")?.toLongOrNull() ?: -1L
                 val parcel by remember(id) { vm.parcel(id) }.collectAsState(initial = null)
+                val events by remember(id) { vm.events(id) }.collectAsState(initial = emptyList())
                 DetailScreen(
                     parcel = parcel,
+                    events = events,
                     reveal = vm::revealPin,
                     onBack = { nav.popBackStack() },
                     onStatus = vm::setStatus,

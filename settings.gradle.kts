@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "balikomat-plus"
-include(":app", ":core:parser")
+include(":app", ":core:parser", ":core:tracking")

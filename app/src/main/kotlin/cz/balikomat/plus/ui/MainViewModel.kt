@@ -8,6 +8,8 @@ import cz.balikomat.parser.ParcelStatus
 import cz.balikomat.plus.BalikomatApp
 import cz.balikomat.plus.data.ParcelEntity
 import cz.balikomat.plus.data.Source
+import cz.balikomat.plus.ingest.TrackingWorker
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -21,6 +23,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repo.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun parcel(id: Long) = repo.observe(id)
+    fun events(id: Long) = repo.observeEvents(id)
+
+    private val settings = container.trackingSettings
+    private val _trackingKeySet = MutableStateFlow(settings.apiKey != null)
+    val trackingKeySet: StateFlow<Boolean> = _trackingKeySet
+    val trackingError: String? get() = settings.lastError
+    val trackingLastRun: Long get() = settings.lastRunAt
+
+    fun saveTrackingKey(key: String) {
+        settings.apiKey = key
+        settings.lastError = null
+        _trackingKeySet.value = settings.apiKey != null
+        if (settings.apiKey != null) {
+            TrackingWorker.schedule(getApplication())
+            TrackingWorker.runNow(getApplication())
+        } else {
+            TrackingWorker.cancel(getApplication())
+        }
+    }
+
+    fun refreshNow() = TrackingWorker.runNow(getApplication())
 
     fun revealPin(p: ParcelEntity): String? = repo.revealPin(p)
 

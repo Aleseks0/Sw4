@@ -46,6 +46,11 @@ fun InboxScreen(
     onPaste: (String, (Boolean) -> Unit) -> Unit,
     onConfirm: (ParcelEntity, Carrier?) -> Unit,
     onIgnore: (ParcelEntity) -> Unit,
+    trackingKeySet: Boolean,
+    trackingError: String?,
+    trackingLastRun: Long,
+    onSaveKey: (String) -> Unit,
+    onRefresh: () -> Unit,
 ) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(listenerEnabled(context)) }
@@ -96,6 +101,8 @@ fun InboxScreen(
                     if (message != null) Text(message!!, color = Palette.TealInk, fontSize = 13.sp)
                 }
             }
+
+            TrackingCard(trackingKeySet, trackingError, trackingLastRun, onSaveKey, onRefresh)
 
             Text("ČEKÁ NA POTVRZENÍ", color = Palette.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
             if (pending.isEmpty()) {
@@ -164,6 +171,55 @@ private fun PendingCard(p: ParcelEntity, onConfirm: (ParcelEntity, Carrier?) -> 
                     modifier = Modifier.weight(1f),
                 ) { Text("Sledovat") }
                 OutlinedButton(onClick = { onIgnore(p) }, modifier = Modifier.weight(1f)) { Text("Ignorovat") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackingCard(
+    keySet: Boolean,
+    error: String?,
+    lastRun: Long,
+    onSaveKey: (String) -> Unit,
+    onRefresh: () -> Unit,
+) {
+    var key by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Automatické sledování", fontWeight = FontWeight.SemiBold)
+            Text(
+                if (keySet) "Zapnuto přes službu 17TRACK. Stav zásilek se kontroluje přibližně každou hodinu a o změnách dostanete oznámení."
+                else "Zadejte vlastní API klíč služby 17TRACK a aplikace bude stav zásilek zjišťovat sama. Bez klíče se stav doplňuje jen ze zpráv.",
+                color = Palette.Muted, fontSize = 13.sp,
+            )
+            if (keySet && lastRun > 0) {
+                Text(
+                    "Naposledy zkontrolováno ${java.text.SimpleDateFormat("d. M. HH:mm", java.util.Locale("cs", "CZ")).format(java.util.Date(lastRun))}",
+                    color = Palette.Muted, fontSize = 12.sp,
+                )
+            }
+            if (error != null) Text("Poslední chyba: $error", color = Palette.AmberInk, fontSize = 12.sp)
+            if (!keySet || editing) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = key, onValueChange = { key = it },
+                    label = { Text("API klíč") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = { onSaveKey(key); key = ""; editing = false },
+                    enabled = key.length >= 8,
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Teal),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Uložit klíč") }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = onRefresh, modifier = Modifier.weight(1f)) { Text("Zkontrolovat teď") }
+                    OutlinedButton(onClick = { editing = true }, modifier = Modifier.weight(1f)) { Text("Změnit klíč") }
+                }
+                TextButton(onClick = { onSaveKey("") }) { Text("Vypnout a smazat klíč") }
             }
         }
     }

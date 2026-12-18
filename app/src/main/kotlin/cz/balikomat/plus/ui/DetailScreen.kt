@@ -36,10 +36,12 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import cz.balikomat.parser.ParcelStatus
 import cz.balikomat.plus.data.ParcelEntity
+import cz.balikomat.plus.data.TrackingEventEntity
 
 @Composable
 fun DetailScreen(
     parcel: ParcelEntity?,
+    events: List<TrackingEventEntity>,
     reveal: (ParcelEntity) -> String?,
     onBack: () -> Unit,
     onStatus: (ParcelEntity, ParcelStatus) -> Unit,
@@ -73,7 +75,7 @@ fun DetailScreen(
             Card(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatusPill(status)
-                    Text("Stav se doplňuje ze zpráv od dopravce. Aktuální průběh zobrazí web dopravce.", color = Palette.Muted, fontSize = 13.sp)
+                    Text("Stav se doplňuje ze zpráv a ze sledovací služby, pokud je v záložce Schránka zadaný API klíč.", color = Palette.Muted, fontSize = 13.sp)
                     val url = carrier?.trackingUrl(parcel.number)
                     if (url != null) {
                         OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }, modifier = Modifier.fillMaxWidth()) {
@@ -82,6 +84,24 @@ fun DetailScreen(
                     }
                     OutlinedButton(onClick = { copy(context, "Číslo zásilky", parcel.number) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Zkopírovat číslo zásilky")
+                    }
+                }
+            }
+
+            if (events.isNotEmpty()) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Průběh", fontWeight = FontWeight.SemiBold)
+                        events.forEach { e ->
+                            Column {
+                                Text(e.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                val meta = listOfNotNull(
+                                    e.time?.let { java.text.SimpleDateFormat("d. M. HH:mm", java.util.Locale("cs", "CZ")).format(java.util.Date(it)) },
+                                    e.location,
+                                ).joinToString(" · ")
+                                if (meta.isNotEmpty()) Text(meta, color = Palette.Muted, fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
             }

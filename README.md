@@ -11,16 +11,18 @@ Android aplikace pro sledování balíků od různých dopravců. Číslo zásil
 - PIN kódy jsou šifrované klíčem z Android Keystore, zobrazí se až po otisku nebo zámku displeje a obrazovky s kódy blokují snímky displeje.
 - Denně se smažou PIN kódy doručených nebo dlouho neaktuálních zásilek.
 - Odkaz na sledování přímo na webu dopravce.
+- Automatické sledování stavů přes agregátor 17TRACK (uživatel zadá vlastní API klíč, klíč je šifrovaný). Kontrola zhruba každou hodinu, oznámení při změně, časová osa události v detailu.
 
 ## Co zatím neumí
 
-- **Automatické zjišťování stavu.** Nejsou zapojená žádná API dopravců ani agregátor. Stav se doplňuje jen ze zpráv, které dopravce pošle, a je možné ho změnit ručně. Průběh zobrazí web dopravce.
+- **Ověřené napojení na 17TRACK.** Formát požadavků a odpovědí je napsaný podle dokumentace z paměti a testovaný jen na vzorových datech. Před nasazením ho vyzkoušejte se skutečným klíčem. Přímá API Zásilkovny a PPL jsou určená odesílatelům a koncový uživatel k nim klíč nezíská.
 - Čtení e-mailu přes IMAP a Gmail API.
 - Widget a push oznámení ze serveru.
 
 ## Struktura
 
 - `core/parser`: čistý Kotlin bez Androidu, rozpoznání dopravce, čísla, PIN a stavu. Má jednotkové testy.
+- `core/tracking`: rozhraní `TrackingProvider` a implementace pro 17TRACK. Má jednotkové testy.
 - `app`: Jetpack Compose, Room, WorkManager, BiometricPrompt, Notification Listener.
 
 ## Sestavení
@@ -29,7 +31,7 @@ Potřebuje JDK 17+ a Android SDK (platforma 35).
 
 ```
 echo "sdk.dir=/cesta/k/android-sdk" > local.properties
-./gradlew :core:parser:test
+./gradlew :core:parser:test :core:tracking:test
 ./gradlew :app:assembleDebug
 ```
 
