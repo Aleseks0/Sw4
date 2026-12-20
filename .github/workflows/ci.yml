@@ -82,6 +82,10 @@ jobs:
           changed=$(git diff --name-only "$BASE"...HEAD -- app/src/main/assets \
             ':(exclude)app/src/main/assets/THIRD_PARTY_NOTICES.md' ':(exclude)app/src/main/assets/lucide-license.txt')
           [ -z "$changed" ] && { echo "Assety beze změny."; exit 0; }
+          if ! git cat-file -e "$BASE":app/src/main/assets/src/sw.js 2>/dev/null; then
+            echo "Základní větev ještě nemá service worker (první import), kontrola se přeskakuje."
+            exit 0
+          fi
           old=$(git show "$BASE":app/src/main/assets/src/sw.js | grep -m1 "^const CACHE")
           new=$(grep -m1 "^const CACHE" app/src/main/assets/src/sw.js)
           if [ "$old" = "$new" ]; then
