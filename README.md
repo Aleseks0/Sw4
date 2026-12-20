@@ -81,3 +81,7 @@ Při přípravě tohoto archivu prošla sestavení `assembleDebug` a `assembleRe
 - Assety se nevydávají s hlavičkou `Access-Control-Allow-Origin: *`. CSP navíc obsahuje `frame-ancestors 'none'` a `form-action 'none'`.
 - `exportFileBase64` zvládne neplatná data bez pádu aplikace a oznámí neúspěch.
 - Automatická záloha při selhání opakuje pokus po 1, 2, 4, 8 a 16 hodinách, poté denně. Pokud poslední úspěšná záloha stárne přes 3 dny, zobrazí se upozornění.
+
+## Průběžná kontrola (CI)
+
+Workflow `.github/workflows/ci.yml` při každém pushi a pull requestu spustí `tests/payslip.mjs`, webový regresní test v Chromiu, `assembleDebug` a `lintDebug` (APK a report lintu se uloží jako artefakty). U pull requestu navíc kontroluje, že změna assetů zvýšila verzi cache v `sw.js`.
