@@ -61,12 +61,29 @@ def check_encrypted_backup(page, tmp):
     assert page.evaluate("JSON.parse(localStorage['smeny-v2']).shifts[0].note") == "Testovací směna"
 
 
+def check_checklist_link(page):
+    """A suspicious entry in the month check links to its day."""
+    if page.locator("#skipQuickGuide").is_visible():
+        page.locator("#skipQuickGuide").click()
+    page.locator('[data-view="calendar"]:visible').first.click()
+    page.locator("#calendarActions summary").click()
+    page.locator("#monthLock").click()
+    line = page.locator("#monthLockChecklist p", has_text="13 h")
+    line.wait_for()
+    line.get_by_role("button", name="Zobrazit").click()
+    page.locator("#dayDialog").wait_for(state="visible")
+    assert not page.locator("#monthLockDialog").is_visible()
+    assert "12. ledna" in page.locator("#dayTitle").inner_text()
+    assert page.locator("#dayShifts .day-shift").count() == 1
+    page.locator("#closeDay").click()
+
+
 def check_restore_from_setup(page, tmp):
     """A fresh install offers to restore a backup before any profile is filled in."""
     backup = Path(tmp) / "nova-zaloha.json"
     backup.write_text(
         '{"format":"cz.smeny.backup","exportedAt":"2026-01-10T10:00:00.000Z",'
-        '"shifts":[{"id":"a1","date":"2026-01-05","type":"daily","note":"Z jiného telefonu"}],'
+        '"shifts":[{"id":"a1","date":"2026-01-05","type":"daily","note":"Z jiného telefonu"},{"id":"a2","date":"2026-01-12","type":"daily","length":13,"note":"Příliš dlouhá"}],'
         '"settings":{}}',
         encoding="utf-8",
     )
@@ -74,9 +91,10 @@ def check_restore_from_setup(page, tmp):
     assert page.locator("#setupRestoreBackup").is_visible()
     page.locator("#importBackup").set_input_files(backup)
     page.locator("#restoreBackupDialog").wait_for(state="visible")
-    assert "1 směn" in page.locator("#restoreBackupSummary").inner_text()
+    assert "2 směn" in page.locator("#restoreBackupSummary").inner_text()
     page.locator("#confirmRestoreBackup").click()
     page.wait_for_function("!document.querySelector('#setupDialog').open")
+    check_checklist_link(page)
     state = page.evaluate("JSON.parse(localStorage['smeny-v2'])")
     assert state["shifts"][0]["note"] == "Z jiného telefonu" and state["onboardingCompleted"]
     page.reload()

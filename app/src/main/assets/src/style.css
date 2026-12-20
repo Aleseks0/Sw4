@@ -4777,3 +4777,10 @@ body .sidebar .app-header{display:none}
 .payslip-comparison .check{display:flex;align-items:center;gap:10px}
 .payslip-comparison .check input{width:auto}
 .payslip-differences p{line-height:1.55;padding-block:6px;border-bottom:1px solid #8884}
+
+.checklist-open {
+  min-height: 32px;
+  margin-left: 6px;
+  padding: 2px 12px;
+  font-size: 0.85rem;
+}

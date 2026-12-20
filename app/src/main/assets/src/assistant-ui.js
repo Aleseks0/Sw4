@@ -6,6 +6,7 @@ import {
   nativePayload,
 } from './insights.js?v=1.0.110';
 import { shiftPeriods } from './periods.js?v=1.0.110';
+import { appendOpenLink } from './checklist-link.js?v=1.0.110';
 import { localIso, MONTHS } from './data.js?v=1.0.110';
 const $ = (id) => document.getElementById(id),
   fmt = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 2 }),
@@ -20,6 +21,7 @@ export function setupAssistant({
   persist,
   openSalary,
   openRequests,
+  openDate,
   extraOptions = [],
   showExtra,
   hideExtra = () => {},
@@ -42,9 +44,16 @@ export function setupAssistant({
     if (cls) node.className = cls;
     return node;
   }
-  function list(root, items) {
+  function list(root, items, targets = {}) {
     const ul = el('ul', '');
-    for (const text of items) ul.append(el('li', text));
+    for (const text of items) {
+      const li = el('li', text);
+      appendOpenLink(li, targets[text], (date) => {
+        dialog.close();
+        openDate(date);
+      });
+      ul.append(li);
+    }
     root.append(ul);
   }
   function check(root, p = getPeriod()) {
@@ -53,6 +62,7 @@ export function setupAssistant({
     list(
       root,
       result.items.length ? result.items : ['V zadaných údajích nebyly nalezeny nedostatky.'],
+      result.targets,
     );
     root.append(
       el(

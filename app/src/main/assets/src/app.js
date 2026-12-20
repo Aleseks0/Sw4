@@ -47,6 +47,7 @@ import { setupWorkflow, WORKFLOW_OPTIONS } from './workflow-ui.js?v=1.0.110';
 import { validateWorkflow, lockedWorkflowChanges } from './workflow.js?v=1.0.110';
 import { setupAssistant } from './assistant-ui.js?v=1.0.110';
 import { monthChecklist } from './insights.js?v=1.0.110';
+import { appendOpenLink } from './checklist-link.js?v=1.0.110';
 import {
   plannedShifts,
   mergePlannedShifts,
@@ -2158,6 +2159,15 @@ function doctorShiftsOnDay(date) {
   );
 }
 
+// Jump from a checklist line to the day it refers to.
+function goToDate(date) {
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  selectMonth(new Date(`${date}T12:00:00`));
+  switchView('calendar');
+  render();
+  selectCalendarDay(date);
+  openDay(date);
+}
 function openDay(date) {
   selectedDay = date;
   const shifts = shiftsOnDay(date),
@@ -3411,6 +3421,7 @@ function openMonthLock(p) {
     for (const text of check.items) {
       const item = document.createElement('p');
       item.textContent = '⚠ ' + text;
+      appendOpenLink(item, check.targets[text], goToDate);
       checklist.append(item);
     }
   }
@@ -3834,6 +3845,7 @@ assistantUI = setupAssistant({
   persist,
   openSalary: openSalaryDetail,
   openRequests: () => plannerUI.open('request'),
+  openDate: goToDate,
   extraOptions: WORKFLOW_OPTIONS,
   hideExtra: () => workflowUI.stop(),
   showExtra: (section, root) => workflowUI.show(section, root),
@@ -4001,6 +4013,7 @@ attachmentsUI = setupAttachments({
   },
 });
 plannerUI = setupPlanner({
+  openDate: goToDate,
   extraTools: [
     ['leaveRange', 'Volno od–do', () => leaveRangeUI.open()],
     ['bulk', 'Hromadná úprava dnů', () => bulkUI.open()],

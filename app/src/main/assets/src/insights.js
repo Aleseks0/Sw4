@@ -46,13 +46,20 @@ export function monthChecklist(state, p) {
     to: localIso(end),
     weekStart: Number(state.settings.restWeekStart ?? 1),
   });
+  const targets = {};
   if (suspicious.length) {
-    items.push(`Podezřelé záznamy: ${suspicious.length}.`);
-    for (const issue of suspicious.slice(0, 5)) items.push(issue.message);
+    const summary = `Podezřelé záznamy: ${suspicious.length}.`;
+    items.push(summary);
+    targets[summary] = suspicious[0].date;
+    for (const issue of suspicious.slice(0, 5)) {
+      items.push(issue.message);
+      targets[issue.message] = issue.date;
+    }
     if (suspicious.length > 5) items.push(`… a dalších ${suspicious.length - 5}.`);
   }
   return {
     items,
+    targets,
     calc,
     unconfirmed,
     total: entries.filter((s) => s.type !== 'shiftOff').length,

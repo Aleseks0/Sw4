@@ -144,6 +144,15 @@ test.describe('month checklist', () => {
     assert.ok(items.includes('Podezřelé záznamy: 8.'));
     assert.ok(items.includes('… a dalších 3.'));
   });
+  test('each line points at the day it is about', () => {
+    const { items, targets } = monthChecklist(
+      state([shift('2026-01-07', 'daily', { length: 13 }), shift('2026-01-20', 'daily', { length: 14 })]),
+      '2026-01',
+    );
+    assert.equal(targets['Podezřelé záznamy: 2.'], '2026-01-07'); // the first one
+    const lines = items.filter((t) => targets[t] && !t.startsWith('Podezřelé'));
+    assert.deepEqual(lines.map((t) => targets[t]), ['2026-01-07', '2026-01-20']);
+  });
   test('a clean month has no such lines', () => {
     const { items } = monthChecklist(state([shift('2026-01-07', 'daily', { start: '06:30' })]), '2026-01');
     assert.ok(!items.some((t) => t.startsWith('Podezřelé')));

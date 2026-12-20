@@ -1,4 +1,4 @@
-const CACHE = 'smeny-v136';
+const CACHE = 'smeny-v137';
 const ASSETS = [
   '/src/simple-controls.js',
   '/src/request-workflow.js',
@@ -47,6 +47,7 @@ const ASSETS = [
   '/src/backup.js',
   '/src/backup-crypto.js',
   '/src/plausibility.js',
+  '/src/checklist-link.js',
   '/src/assistant-ui.js',
   '/src/productivity.js',
   '/src/workflow.js',

@@ -11,6 +11,7 @@ import {
 } from './planner-tools.js?v=1.0.110';
 import { shiftHours, overtimeHours } from './model.js?v=1.0.110';
 import { monthChecklist } from './insights.js?v=1.0.110';
+import { appendOpenLink } from './checklist-link.js?v=1.0.110';
 import { SHIFT_TYPES } from './data.js?v=1.0.110';
 import { canvasPDF } from './schedule-export.js?v=1.0.110';
 const $ = (id) => document.getElementById(id),
@@ -49,6 +50,7 @@ export function setupPlanner({
   openLock,
   openConfirmation,
   openRest,
+  openDate,
   exportPDF,
   extraTools = [],
   openAttachments,
@@ -267,7 +269,14 @@ export function setupPlanner({
       const check = monthChecklist(getState(), getPeriod());
       root.append(el('h3', getPeriod()));
       if (check.balanceNote) root.append(el('p', check.balanceNote));
-      for (const text of check.items) root.append(el('p', '⚠ ' + text));
+      for (const text of check.items) {
+        const line = el('p', '⚠ ' + text);
+        appendOpenLink(line, check.targets[text], (date) => {
+          dialog.close();
+          openDate(date);
+        });
+        root.append(line);
+      }
       if (!check.items.length)
         root.append(el('p', 'V uložené evidenci nebyly nalezeny nedostatky.'));
       button(root, 'Zkontrolovat a potvrdit směny', () => {
