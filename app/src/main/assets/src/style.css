@@ -4784,3 +4784,130 @@ body .sidebar .app-header{display:none}
   padding: 2px 12px;
   font-size: 0.85rem;
 }
+
+/* Statistics charts. Validated categorical slots 1 (blue) and 2 (orange). */
+.stats {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --grid: var(--border);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .stats {
+    --series-1: #338ced;
+    --series-2: #e76624;
+  }
+}
+:root[data-theme='dark'] .stats {
+  --series-1: #338ced;
+  --series-2: #e76624;
+}
+.stats-chart {
+  margin: 12px 0 18px;
+}
+.stats-title {
+  margin-bottom: 4px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.stats-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.stats-svg.series-1 {
+  --mark: var(--series-1);
+}
+.stats-svg.series-2 {
+  --mark: var(--series-2);
+}
+.stats-axis {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+.stats-mark {
+  fill: var(--mark);
+}
+.stats-bar:hover .stats-mark,
+.stats-bar:focus .stats-mark {
+  opacity: 0.8;
+}
+.stats-bar:focus {
+  outline: none;
+}
+.stats-bar:focus-visible .stats-hit {
+  stroke: var(--ink);
+  stroke-width: 1;
+  rx: 4;
+}
+.stats-hit {
+  fill: transparent;
+}
+.stats-tick,
+.stats-value,
+.stats-reference-label {
+  fill: var(--muted);
+  font-size: 9px;
+}
+.stats-value {
+  fill: var(--ink);
+}
+.stats-reference {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.stats-shares {
+  display: grid;
+  gap: 10px;
+}
+.stats-share {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  align-items: center;
+  gap: 4px 10px;
+}
+.stats-share small {
+  grid-column: 2 / -1;
+  color: var(--muted);
+}
+.stats-track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--border);
+}
+.stats-fill {
+  height: 100%;
+  border-radius: 5px;
+  background: var(--series-1);
+}
+.stats-table-scroll {
+  overflow-x: auto;
+}
+.stats-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.stats-table th,
+.stats-table td {
+  padding: 4px 6px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.stats-table th:first-child {
+  text-align: left;
+}
+.stats-reference-note {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.payslip-headline {
+  font-weight: 700;
+}
+.payslip-hint {
+  color: var(--muted);
+}

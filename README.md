@@ -104,6 +104,18 @@ Menu → Přehledy → Kontrola měsíce nově upozorní na záznamy, které vyp
 
 Průměrných 48 hodin týdně se záměrně nekontroluje. Posuzuje se za delší období a krátké okno by upozorňovalo i na zcela běžné rozpisy.
 
+## Statistiky
+
+Menu → **Statistiky** ukazuje vybraný rok: sloupcový graf odhadu čistého příjmu po měsících (čárkovaně průměr), graf přesčasů, podíl nočních, víkendových a přesčasových hodin a všechny hodnoty v tabulce. Do součtů a průměru vstupují jen měsíce se záznamy, měsíc bez evidence se nepočítá jako nulový. Podíly nočních a víkendových hodin jsou vztažené k odpracovaným hodinám a mohou se překrývat. Grafy jsou obyčejné SVG bez knihovny (`statistics-ui.js`), barvy jsou ověřené pro světlý i tmavý režim, každý prvek má textový popis a tabulku. Výpočty jsou v `statistics.js`.
+
+## Porovnání s výplatní páskou
+
+V detailu výplaty (Porovnat s výplatní páskou) je nad seznamem položek shrnutí, například „Čistý plat na pásce je o 400 Kč nižší než výpočet. Největší rozdíly: víkendy (−600 Kč)“. Položky jsou seřazené podle velikosti rozdílu a u každé je tip, kde příčinu hledat. Rozdíl do 1 Kč (u hodin do 0,05 h) se bere jako zaokrouhlení. Když se liší hrubá mzda, jsou rozdíly v pojištění, dani a čisté mzdě označené jako následek, ne jako samostatná chyba. Logika je v `payslip-diff.js`.
+
+## Upozornění na nenaplánované volno
+
+V posledních 92 dnech roku Kontrola měsíce (jen v aktuálním měsíci) upozorní na dovolenou a regeneraci, které nejsou naplánované, s čísly nároku, vyčerpání a plánu. Zda lze nevyčerpané volno převést do dalšího roku, záleží na zaměstnavateli, proto text vyzývá k ověření a nic netvrdí. Pravidlo je v `leave-alerts.js`.
+
 ## Jednotkové testy
 
 Logika výpočtů se testuje bez prohlížeče, jen v Node.js 20 nebo novějším:

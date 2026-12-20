@@ -90,6 +90,8 @@ def check_checklist_link(page):
     assert "12. ledna" in page.locator("#dayTitle").inner_text()
     page.locator("#closeDay").click()
     check_overview_tools(page)
+    check_statistics(page)
+    check_payslip_analysis(page)
 
 
 def check_overview_tools(page):
@@ -102,6 +104,36 @@ def check_overview_tools(page):
         page.wait_for_function("document.querySelector('#assistantContent').children.length > 0")
         assert page.locator("#assistantContent").inner_text().strip()
         page.locator("#closeAssistant").click()
+
+
+def check_statistics(page, screenshot=None):
+    page.locator('[data-view="menu"]:visible').last.click()
+    page.locator("#menuPanel input[type=search]").fill("statistiky")
+    page.get_by_role("button", name="Statistiky").click()
+    assert "Statistiky" in page.locator("#assistantTitle").inner_text()
+    page.locator("#assistantContent svg.stats-svg").first.wait_for()
+    assert page.locator("#assistantContent svg.stats-svg").count() == 2
+    assert page.locator("#assistantContent .stats-bar").count() >= 2
+    assert "2026" in page.locator("#assistantContent .stats-summary").inner_text()
+    page.locator("#assistantContent .stats-table summary").click()
+    assert "Leden" in page.locator("#assistantContent .stats-table").inner_text()
+    if screenshot:
+        page.locator("#assistantDialog").screenshot(path=screenshot)
+    page.locator("#closeAssistant").click()
+
+
+def check_payslip_analysis(page):
+    page.locator('[data-view="salary"]:visible').first.click()
+    page.locator("#salaryPanel button:visible", has_text="Leden").first.click()
+    comparison = page.locator(".payslip-comparison:visible").first
+    comparison.locator("> summary").click()
+    comparison.locator("summary", has_text="Ručně zadat").click()
+    comparison.locator('input[name="gross"]').fill("1000")
+    headline = comparison.locator(".payslip-headline")
+    headline.wait_for()
+    assert "rozdíl" in comparison.locator(".payslip-difference").first.inner_text()
+    assert headline.inner_text().strip()
+    page.locator('[data-view="calendar"]:visible').first.click()
 
 
 def check_restore_from_setup(page, tmp):

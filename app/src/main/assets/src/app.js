@@ -48,6 +48,7 @@ import { validateWorkflow, lockedWorkflowChanges } from './workflow.js?v=1.0.110
 import { setupAssistant } from './assistant-ui.js?v=1.0.110';
 import { monthChecklist } from './insights.js?v=1.0.110';
 import { appendOpenLink } from './checklist-link.js?v=1.0.110';
+import { analyzePayslip } from './payslip-diff.js?v=1.0.110';
 import {
   plannedShifts,
   mergePlannedShifts,
@@ -3529,13 +3530,38 @@ function appendPayslipComparison(container, p, calculation) {
   result.className = 'payslip-differences';
   const update = () => {
     const values = state.closedMonths?.[p] ? stored : Object.fromEntries(new FormData(form)),
-      rows = comparePayslip(calculation, values).filter((row) => row.actual !== null);
+      analysis = analyzePayslip(comparePayslip(calculation, values));
     result.replaceChildren();
-    for (const row of rows) {
+    if (analysis.entries.length) {
+      const headline = document.createElement('p');
+      headline.className = 'payslip-headline';
+      headline.setAttribute('role', 'status');
+      headline.textContent = analysis.headline;
+      result.append(headline);
+    }
+    for (const row of analysis.entries) {
       const line = document.createElement('p');
-      line.className = row.difference === 0 ? 'payslip-match' : 'payslip-difference';
-      const fmt = n=>number.format(n)+' '+row.unit;
-      line.textContent = row.label+' · páska '+fmt(row.actual)+(row.estimate===null?' · bez odhadu':' · výpočet '+fmt(row.estimate)+' · '+(row.difference===0?'shoda':'rozdíl '+fmt(row.difference)));
+      line.className = ['match', 'rounding'].includes(row.status) ? 'payslip-match' : 'payslip-difference';
+      const fmt = (n) => number.format(n) + ' ' + row.unit;
+      const verdict =
+        row.status === 'match'
+          ? 'shoda'
+          : row.status === 'rounding'
+            ? 'shoda v rámci zaokrouhlení (' + fmt(row.difference) + ')'
+            : row.status === 'consequence'
+              ? 'rozdíl ' + fmt(row.difference) + ' (následek)'
+              : 'rozdíl ' + fmt(row.difference);
+      line.textContent =
+        row.label +
+        ' · páska ' +
+        fmt(row.actual) +
+        (row.estimate === null ? ' · bez odhadu' : ' · výpočet ' + fmt(row.estimate) + ' · ' + verdict);
+      if (row.hint) {
+        const hint = document.createElement('small');
+        hint.className = 'payslip-hint';
+        hint.textContent = row.hint;
+        line.append(document.createElement('br'), hint);
+      }
       result.append(line);
     }
   };

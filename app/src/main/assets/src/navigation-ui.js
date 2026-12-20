@@ -48,6 +48,7 @@ export function setupNavigation({
         ['Kontrola měsíce', 'Chybějící údaje a podezřelé záznamy', () => tool('check')],
         ['Příští výplata', 'Odhad za letošní měsíc podle zadaných směn', () => tool('pay')],
         ['Roční souhrn', 'Měsíce roku, hodiny a výplaty', () => tool('year')],
+        ['Statistiky', 'Vývoj příjmu, přesčasy a příplatkové hodiny', () => tool('stats')],
         ['Náhradní volno', 'Propojení a termíny', () => tool('credit')],
         ['Limity přesčasů', 'Nařízené, dohodnuté a průměry', () => tool('overtime')],
         ['Žádosti a výměny směn', 'Připravit text ke sdílení', () => tool('request')],

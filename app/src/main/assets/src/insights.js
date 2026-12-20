@@ -5,10 +5,11 @@ import { overtimeHours, nightMonthHours, round } from './model.js?v=1.0.110';
 import { restIntervals, checkRest } from './rest.js?v=1.0.110';
 import { shiftPeriods, calculatePeriod } from './periods.js?v=1.0.110';
 import { checkPlausibility } from './plausibility.js?v=1.0.110';
+import { leaveExpiryWarnings } from './leave-alerts.js?v=1.0.110';
 export function entriesForPeriod(shifts, p) {
   return shifts.filter((s) => shiftPeriods(s).includes(p));
 }
-export function monthChecklist(state, p) {
+export function monthChecklist(state, p, { today = localIso() } = {}) {
   const entries = entriesForPeriod(state.shifts, p),
     calc = calculatePeriod(state, p, entries),
     items = [];
@@ -46,6 +47,9 @@ export function monthChecklist(state, p) {
     to: localIso(end),
     weekStart: Number(state.settings.restWeekStart ?? 1),
   });
+  // Shown once, in the current month, so that it does not repeat in every month's check.
+  if (p === today.slice(0, 7))
+    for (const warning of leaveExpiryWarnings(state, today)) items.push(warning.message);
   const targets = {};
   if (suspicious.length) {
     const summary = `Podezřelé záznamy: ${suspicious.length}.`;

@@ -7,6 +7,8 @@ import {
 } from './insights.js?v=1.0.110';
 import { shiftPeriods } from './periods.js?v=1.0.110';
 import { appendOpenLink } from './checklist-link.js?v=1.0.110';
+import { yearStatistics } from './statistics.js?v=1.0.110';
+import { renderStatistics } from './statistics-ui.js?v=1.0.110';
 import { localIso, MONTHS } from './data.js?v=1.0.110';
 const $ = (id) => document.getElementById(id),
   fmt = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 2 }),
@@ -34,7 +36,7 @@ export function setupAssistant({
   entry.hidden = true;
   const dialog = document.createElement('dialog');
   dialog.id = 'assistantDialog';
-  dialog.innerHTML = `<div class="dialog-body"><header><h2 id="assistantTitle">Přehledy</h2><button type="button" class="close" id="closeAssistant" aria-label="Zavřít">×</button></header><label hidden>Oblast<select id="assistantSection"><option value="check">Kontrola měsíce</option><option value="overtime">Limity přesčasů</option><option value="pay">Příští výplata</option><option value="year">Roční souhrn</option><option value="request">Žádosti a výměny</option><option value="android">Upozornění a widget</option></select></label><div id="assistantContent"></div></div>`;
+  dialog.innerHTML = `<div class="dialog-body"><header><h2 id="assistantTitle">Přehledy</h2><button type="button" class="close" id="closeAssistant" aria-label="Zavřít">×</button></header><label hidden>Oblast<select id="assistantSection"><option value="check">Kontrola měsíce</option><option value="overtime">Limity přesčasů</option><option value="pay">Příští výplata</option><option value="year">Roční souhrn</option><option value="stats">Statistiky</option><option value="request">Žádosti a výměny</option><option value="android">Upozornění a widget</option></select></label><div id="assistantContent"></div></div>`;
   document.body.append(dialog);
   dialog.addEventListener('close', hideExtra);
   for (const [value, text] of extraOptions) $('assistantSection').add(new Option(text, value));
@@ -199,6 +201,29 @@ export function setupAssistant({
         openSalary(current);
       };
       root.append(b);
+    }
+    if (section === 'stats') {
+      const label = el('label', 'Rok'),
+        select = el('select', '');
+      select.id = 'statsYear';
+      const years = new Set([
+        year,
+        new Date().getFullYear(),
+        ...state.shifts.map((s) => Number(s.date.slice(0, 4))).filter(Number.isFinite),
+      ]);
+      for (const y of [...years].sort()) {
+        const o = el('option', String(y));
+        o.value = y;
+        select.append(o);
+      }
+      select.value = String(year);
+      label.append(select);
+      const result = el('div', '', 'stats');
+      const draw = () => renderStatistics(result, yearStatistics(getState(), Number(select.value)), money);
+      select.onchange = draw;
+      root.append(label, result);
+      draw();
+      return;
     }
     if (section === 'year') {
       const label = el('label', 'Rok'),
