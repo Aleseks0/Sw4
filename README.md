@@ -115,4 +115,4 @@ node --test tests/*.test.mjs
 
 ## Průběžná kontrola (CI)
 
-Workflow `.github/workflows/ci.yml` při každém pushi a pull requestu spustí jednotkové testy (`node --test tests/*.test.mjs`), webový regresní test v Chromiu, `assembleDebug` a `lintDebug` (APK a report lintu se uloží jako artefakty). U pull requestu navíc kontroluje, že změna assetů zvýšila verzi cache v `sw.js`.
+Workflow `.github/workflows/ci.yml` při každém pushi a pull requestu spustí jednotkové testy (`node --test tests/*.test.mjs`), webový regresní test v Chromiu, `assembleDebug` a `lintDebug` (APK a report lintu se uloží jako artefakty). Stahování Android SDK a závislostí se při výpadku zopakuje až třikrát s rostoucí pauzou (`.github/scripts/retry.sh`). U pull requestu navíc kontroluje, že změna assetů zvýšila verzi cache v `sw.js`.

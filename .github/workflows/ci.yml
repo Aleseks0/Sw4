@@ -44,12 +44,17 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      # Maven Central a Google občas vrací 429 nebo krátké výpadky. Selhání se opakuje
+      # s rostoucí pauzou. Chyba v kódu selže při každém pokusu, takže se tím neschová.
       - name: Android SDK (platforma 35, build-tools 35.0.0)
         run: |
+          source .github/scripts/retry.sh
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          retry "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
       - name: Sestavení a lint
-        run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
+        run: |
+          source .github/scripts/retry.sh
+          retry ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
       - uses: actions/upload-artifact@v4
         with:
           name: smeny-debug-apk
