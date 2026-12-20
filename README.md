@@ -86,6 +86,10 @@ Při přípravě tohoto archivu prošla sestavení `assembleDebug` a `assembleRe
 
 V Menu → Záloha a obnova přibyla volba **Exportovat šifrovaně**. Záloha se zašifruje v zařízení heslem o nejméně 8 znacích (PBKDF2-SHA-256, 600 000 iterací, AES-256-GCM; hlavička je součástí autentizace). Soubor `smeny-zaloha-….enc.json` je JSON s formátem `cz.smeny.backup.encrypted`. Heslo se nikde neukládá a nelze ho obnovit. Při **Obnovit zálohu** aplikace šifrovaný soubor pozná sama a vyžádá heslo; špatné heslo nebo poškozený soubor nic nezmění. Starší nešifrované zálohy se obnovují jako dřív. Automatické zálohy do vybrané složky zůstávají nešifrované, protože aplikace heslo neuchovává.
 
+## Nový telefon
+
+Cloudová záloha Androidu evidenci záměrně nepřenáší. První krok úvodního průvodce proto nabízí **Obnovit ze zálohy**: vybere se soubor .json (i šifrovaný) z Disku nebo ze složky automatických záloh, a po potvrzení se průvodce ukončí. Složku pro automatické zálohy je po přechodu nutné vybrat znovu.
+
 ## Průběžná kontrola (CI)
 
 Workflow `.github/workflows/ci.yml` při každém pushi a pull requestu spustí `tests/payslip.mjs`, webový regresní test v Chromiu, `assembleDebug` a `lintDebug` (APK a report lintu se uloží jako artefakty). U pull requestu navíc kontroluje, že změna assetů zvýšila verzi cache v `sw.js`.

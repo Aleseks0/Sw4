@@ -3082,6 +3082,7 @@ function showSetupStep() {
   setupBasePages.forEach((page) => (page.hidden = page !== setupPages[setupStep]));
   $('setupProgress').textContent =
     `Krok ${setupStep + 1} z ${setupPages.length} · ${setupPages[setupStep].querySelector('legend,h2')?.textContent || 'Nastavení'}`;
+  $('setupRestore').hidden = setupStep !== 0;
   $('setupBack').disabled = setupStep === 0;
   $('setupNext').textContent = setupStep === setupPages.length - 1 ? 'Dokončit a uložit' : 'Další';
   $('setupDialog').scrollTop = 0;
@@ -3098,6 +3099,8 @@ function closeSetup() {
   refreshImportAccess();
   $('setupDialog').close();
 }
+// A new phone starts empty: offer the existing backup import on the first step.
+$('setupRestoreBackup').addEventListener('click', () => $('importBackup').click());
 $('setupPrecinct').addEventListener('change', (event) => {
   if (setupActive && ['profileMP', 'profileUnit'].includes(event.target.name)) {
     const scroll = $('setupDialog').scrollTop;

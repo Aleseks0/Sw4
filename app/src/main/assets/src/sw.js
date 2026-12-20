@@ -1,4 +1,4 @@
-const CACHE = 'smeny-v134';
+const CACHE = 'smeny-v135';
 const ASSETS = [
   '/src/simple-controls.js',
   '/src/request-workflow.js',

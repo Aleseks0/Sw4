@@ -61,6 +61,28 @@ def check_encrypted_backup(page, tmp):
     assert page.evaluate("JSON.parse(localStorage['smeny-v2']).shifts[0].note") == "Testovací směna"
 
 
+def check_restore_from_setup(page, tmp):
+    """A fresh install offers to restore a backup before any profile is filled in."""
+    backup = Path(tmp) / "nova-zaloha.json"
+    backup.write_text(
+        '{"format":"cz.smeny.backup","exportedAt":"2026-01-10T10:00:00.000Z",'
+        '"shifts":[{"id":"a1","date":"2026-01-05","type":"daily","note":"Z jiného telefonu"}],'
+        '"settings":{}}',
+        encoding="utf-8",
+    )
+    assert page.locator("#setupDialog").is_visible()
+    assert page.locator("#setupRestoreBackup").is_visible()
+    page.locator("#importBackup").set_input_files(backup)
+    page.locator("#restoreBackupDialog").wait_for(state="visible")
+    assert "1 směn" in page.locator("#restoreBackupSummary").inner_text()
+    page.locator("#confirmRestoreBackup").click()
+    page.wait_for_function("!document.querySelector('#setupDialog').open")
+    state = page.evaluate("JSON.parse(localStorage['smeny-v2'])")
+    assert state["shifts"][0]["note"] == "Z jiného telefonu" and state["onboardingCompleted"]
+    page.reload()
+    assert not page.locator("#setupDialog").is_visible()
+
+
 def check_full_erasure(page, tmp):
     page.locator("#skipSetup").click()
     page.locator("#skipQuickGuide").click()
@@ -154,6 +176,11 @@ def main():
             page.wait_for_function("!!navigator.serviceWorker.controller")
             assert "another-app" in page.evaluate("caches.keys()")
             with tempfile.TemporaryDirectory() as tmp:
+                fresh = browser.new_context(viewport={"width": 412, "height": 850}).new_page()
+                fresh.on("pageerror", lambda error: errors.append(str(error)))
+                fresh.goto(url)
+                check_restore_from_setup(fresh, tmp)
+                fresh.context.close()
                 check_full_erasure(page, tmp)
             check_calendar_doctor(page)
             page.locator('[data-view="overview"]:visible').first.click()
