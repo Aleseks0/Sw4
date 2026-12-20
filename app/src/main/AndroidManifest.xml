@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <application
+        android:theme="@style/AppTheme"
+        android:label="@string/app_name"
+        android:icon="@drawable/icon"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/full_backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:usesCleartextTraffic="false">
+        <provider
+            android:name="cz.smeny.app.AttachmentDocuments"
+            android:exported="false"
+            android:authorities="${applicationId}.attachments"
+            android:grantUriPermissions="true" />
+        <provider
+            android:name="cz.smeny.app.RequestDocuments"
+            android:exported="false"
+            android:authorities="${applicationId}.requests"
+            android:grantUriPermissions="true" />
+        <activity
+            android:name="cz.smeny.app.MainActivity"
+            android:exported="true"
+            android:configChanges="screenSize|uiMode|orientation|keyboardHidden|keyboard">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <receiver
+            android:label="@string/app_name"
+            android:name="cz.smeny.app.ShiftWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shift_widget_info" />
+        </receiver>
+        <receiver
+            android:name="cz.smeny.app.ShiftAlarm"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="cz.smeny.app.AutoBackupReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

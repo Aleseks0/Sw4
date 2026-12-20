@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Webové testy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Jednotkové testy (výpočty, výplatní páska, šifrování zálohy)
+        run: node --test tests/*.test.mjs
+      - name: Regresní test v prohlížeči
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/web_regressions.py
+
+  android:
+    name: Android (assembleDebug, lintDebug)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      # Maven Central a Google občas vrací 429 nebo krátké výpadky. Opakuje se jen při
+      # síťové chybě (viz .github/scripts/retry.sh); chyba v kódu selže hned.
+      - name: Android SDK (platforma 35, build-tools 35.0.0)
+        run: |
+          source .github/scripts/retry.sh
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          retry "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Sestavení a lint
+        run: |
+          source .github/scripts/retry.sh
+          retry ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smeny-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+
+  cache-version:
+    name: Verze cache service workeru
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Změna assetů vyžaduje novou verzi cache
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE"...HEAD -- app/src/main/assets \
+            ':(exclude)app/src/main/assets/THIRD_PARTY_NOTICES.md' ':(exclude)app/src/main/assets/lucide-license.txt')
+          [ -z "$changed" ] && { echo "Assety beze změny."; exit 0; }
+          if ! git cat-file -e "$BASE":app/src/main/assets/src/sw.js 2>/dev/null; then
+            echo "Základní větev ještě nemá service worker (první import), kontrola se přeskakuje."
+            exit 0
+          fi
+          old=$(git show "$BASE":app/src/main/assets/src/sw.js | grep -m1 "^const CACHE")
+          new=$(grep -m1 "^const CACHE" app/src/main/assets/src/sw.js)
+          if [ "$old" = "$new" ]; then
+            echo "::error file=app/src/main/assets/src/sw.js::Assety se změnily, ale verze cache (CACHE) zůstala '$new'. Zvyšte ji."
+            echo "$changed"
+            exit 1
+          fi

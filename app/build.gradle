@@ -1,0 +1,29 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'cz.smeny.vyvoj'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId 'cz.smeny.vyvoj'
+        minSdk 26
+        targetSdk 35
+        versionCode 100
+        versionName '1.0.124-full'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.test3'
+            versionNameSuffix '-debug'
+        }
+    }
+}

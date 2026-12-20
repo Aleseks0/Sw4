@@ -1,0 +1,1111 @@
+<!doctype html>
+<html lang="cs" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#141b23" />
+    <title>Směny</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.png" />
+    <link rel="stylesheet" href="/src/style.css?v=1.0.110" />
+  </head>
+  <body>
+    <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="icon-globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path
+          d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z"
+        />
+      </symbol>
+      <symbol id="icon-palm" viewBox="0 0 24 24">
+        <path
+          d="M12 7c1 5 1 10 0 14M7 21h10M12 7C8 3 4 4 2 6c4-.5 7 0 10 1Zm0 0c4-4 8-3 10-1-4-.5-7 0-10 1Zm0 0c-4 0-7 2-9 6 4-2 7-3 9-6Zm0 0c4 0 7 2 9 6-4-2-7-3-9-6Z"
+        />
+      </symbol>
+      <symbol id="icon-coins" viewBox="0 0 24 24">
+        <ellipse cx="8" cy="6" rx="5" ry="2" />
+        <path d="M3 6v9c0 1.1 2.2 2 5 2m-5-7c0 1.1 2.2 2 5 2m0-4v10c0 1.1 2.2 2 5 2s5-.9 5-2V8" />
+        <ellipse cx="13" cy="8" rx="5" ry="2" />
+        <path d="M8 14c0 1.1 2.2 2 5 2s5-.9 5-2" />
+      </symbol>
+    </svg>
+    <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="icon-calendar" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M7 2v6m10-6v6M3 10h18M7 14h3m4 0h3m-10 4h3" />
+      </symbol>
+      <symbol id="icon-settings" viewBox="0 0 24 24">
+        <path
+          d="M10 2h4l.5 2.2 1.5.7 2-.9 2 2-1 2 .8 1.5L22 10v4l-2.2.5-.8 1.5 1 2-2 2-2-.9-1.5.7L14 22h-4l-.5-2.2-1.5-.7-2 .9-2-2 1-2-.8-1.5L2 14v-4l2.2-.5.8-1.5-1-2 2-2 2 .9 1.5-.7L10 2Z"
+        />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+    </svg>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="app-header">
+          <div class="brand" id="brand">
+            <span class="newLogo"><svg aria-hidden="true" class="lucide lucide-calendar-days"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8 2v3" />
+  <path d="M16 2v3" />
+  <rect x="3" y="3" width="18" height="18" rx="2" />
+  <path d="M3 9h18" />
+  <path d="M8 13h.01" />
+  <path d="M12 13h.01" />
+  <path d="M16 13h.01" />
+  <path d="M8 17h.01" />
+  <path d="M12 17h.01" />
+  <path d="M16 17h.01" />
+</svg></span><img class="brand-icon" src="/icon.png" alt="" width="40" height="40" /><strong
+              >Směny</strong
+            >
+          </div>
+          <div class="header-actions">
+            <button type="button" class="icon" id="globalSearch" aria-label="Vyhledat v evidenci">
+              ⌕
+            </button>
+          </div>
+        </div>
+        <nav class="side-nav" aria-label="Hlavní navigace">
+          <button data-view="overview" class="active">
+            <svg aria-hidden="true"><use href="#icon-globe" /></svg>Přehled</button
+          ><button data-view="calendar">
+            <svg aria-hidden="true"><use href="#icon-calendar" /></svg>Směny</button
+          ><button data-view="salary">
+            <svg aria-hidden="true"><use href="#icon-coins" /></svg>Výplata</button
+          ><button data-view="menu"><span aria-hidden="true">☰</span>Menu</button>
+        </nav>
+        <p class="side-note">Méně starostí.<br />Více přehledu.</p>
+        <button type="button" class="app-version" id="openAbout">v1.0.124 · O aplikaci</button>
+      </aside>
+      <main>
+        <section id="overviewPanel" class="panel overview-panel">
+          <header class="view-title">
+            <div>
+              <p class="section-kicker overview-date">
+                <span id="overviewTodayDate"></span><span id="overviewNameDay"></span>
+              </p>
+              <h1 id="overviewGreeting">Váš den. Váš přehled.</h1>
+            </div>
+            <span class="status-pill" id="overviewTodayStatus">Volno</span>
+          </header>
+          <article class="overview-hero" aria-labelledby="nextShift">
+            <div class="hero-heading">
+              <small id="heroShiftLabel">NÁSLEDUJÍCÍ SMĚNA</small
+              ><span class="hero-badge" id="heroShiftType"></span>
+            </div>
+            <h2 id="nextShift">Žádná další směna</h2>
+            <strong id="nextTime" class="hero-time"></strong>
+            <p id="nextNote" class="hero-note" hidden></p>
+            <footer class="hero-footer">
+              <span id="heroDeparture"></span
+              ><button type="button" id="overviewShiftDetail">
+                Detail <span aria-hidden="true">›</span>
+              </button>
+            </footer>
+          </article>
+          <div class="overview-month-heading">
+            <h2 id="overviewPeriod"></h2>
+            <button type="button" class="text-action" id="overviewMonth">
+              Přehled měsíce <span aria-hidden="true">›</span>
+            </button>
+          </div>
+          <div class="stat-grid">
+            <article>
+              <small>Odpracováno</small><strong id="hours">0 hod</strong
+              ><span id="shiftCount"></span>
+            </article>
+            <article hidden>
+              <small>Z toho přesčasy</small><strong id="overtime">0 hod</strong
+              ><span>Příplatek nebo náhradní volno</span>
+            </article>
+            <article hidden>
+              <small>Hrubá mzda</small><strong id="gross">0 Kč</strong
+              ><span>Orientační výpočet</span>
+            </article>
+            <article class="overview-pay">
+              <small>Odhad čisté výplaty</small><strong id="net">0 Kč</strong
+              ><span>Podle aktuálního rozpisu <span aria-hidden="true">›</span></span>
+            </article>
+          </div>
+          <article class="fund-card">
+            <div class="fund-heading"><small>Fond měsíce</small><strong id="fund">0 h</strong></div>
+            <progress
+              id="overviewFundProgress"
+              max="100"
+              value="0"
+              aria-label="Naplnění měsíčního fondu"
+            ></progress>
+            <div class="fund-caption">
+              <span id="fundInfo"></span><span id="regularInfo"></span>
+            </div>
+          </article>
+          <div id="backupReminder" class="backup-reminder" hidden>
+            <span id="backupReminderText"></span
+            ><button type="button" class="outline" id="backupNow">Zálohovat</button
+            ><button type="button" class="icon" id="snoozeBackup" aria-label="Připomenout za týden">
+              ×
+            </button>
+          </div>
+          <div class="overview-extras" id="overviewExtras">
+            <div class="actions">
+              <button class="outline" id="addShift">＋ Přidat směnu</button
+              ><button class="outline" id="addOvertime">＋ Přidat přesčas</button>
+            </div>
+            <div class="overview-today">
+              <div>
+                <small>DNEŠNÍ SMĚNA</small><strong id="todayShift">VOLNO</strong
+                ><small id="todayShiftTime" hidden></small
+                ><strong id="todayCountdown" class="countdown"></strong>
+                <p id="todayNote"></p>
+              </div>
+              <div><small>DNES MÁ SVÁTEK</small><strong id="nameDay"></strong></div>
+            </div>
+            <p id="planActualSummary" class="tariff-hint"></p>
+            <div class="overview-extra-row">
+              <span id="remainingLabel">Zbývá naplánovat</span><strong id="remaining">0 h</strong>
+            </div>
+            <div class="overview-extra-row">
+              <span>Přesčas za rok <span id="overviewYear"></span></span
+              ><strong id="yearOvertime">0 h</strong>
+            </div>
+          </div>
+        </section>
+        <section id="calendarPanel" class="panel calendar-panel" hidden>
+          <div class="calendar-card">
+            <header class="calendar-toolbar">
+              <div>
+                <h1 id="monthTitle"></h1>
+                <p>Vyberte den pro přidání směny nebo lékaře.</p>
+              </div>
+              <div>
+                <button class="icon" id="prevMonth" aria-label="Předchozí měsíc"><svg aria-hidden="true" class="lucide lucide-chevron-left"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m15 18-6-6 6-6" />
+</svg></button
+                ><button class="icon" id="nextMonth" aria-label="Další měsíc"><svg aria-hidden="true" class="lucide lucide-chevron-right"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m9 18 6-6-6-6" />
+</svg></button>
+                <details class="month-actions" id="calendarActions">
+                  <summary aria-label="Další akce měsíce">•••</summary>
+                  <div class="month-actions-menu" id="calendarActionItems">
+                    <button type="button" class="outline" id="openScheduleExport">
+                      Export PDF / PNG / ICS</button
+                    ><button type="button" class="outline" id="calendarImport">
+                      Import a porovnání rozpisu</button
+                    ><button type="button" class="outline" id="openChangeHistory">
+                      Historie změn</button
+                    ><button type="button" id="openRestCheck" class="rest-check-button">
+                      Kontrola odpočinku</button
+                    ><button type="button" id="monthLock" class="month-lock">Uzavřít měsíc</button>
+                  </div>
+                </details>
+                <button class="outline" id="todayMonth">Dnes</button>
+              </div>
+            </header>
+            <div class="calendar-tools">
+              <div class="segmented">
+                <button type="button" id="calendarMonthView" class="active">Měsíc</button
+                ><button type="button" id="calendarListView">Seznam</button>
+              </div>
+              <button type="button" class="primary" id="calendarAddShift">＋ Směna</button
+              ><button type="button" class="primary" id="calendarAddOvertime">＋ Přesčas</button>
+            </div>
+            <section
+              class="calendar-metrics"
+              id="calendarMetrics"
+              aria-label="Souhrn hodin v zobrazeném měsíci"
+            >
+              <div><small>Evidováno</small><strong id="calPlanned">0 h</strong></div>
+              <div>
+                <small id="calMissingLabel">Zbývá doplánovat</small
+                ><strong id="calMissing">0 h</strong>
+              </div>
+              <div><small>Přesčas</small><strong id="calOvertime">0 h</strong></div>
+            </section>
+            <div class="calendar-mode">
+              <label
+                ><select id="calendarMode" aria-label="Zobrazení kalendáře">
+                  <option value="effective">Skutečnost a plán</option>
+                  <option value="plan">Původní plán</option>
+                </select></label
+              ><button type="button" class="text-action" id="calendarRestSummary">Odpočinek</button>
+            </div>
+            <section id="monthHours" aria-label="Pracovní doba vybraného měsíce" aria-live="polite">
+              <div><small>Plnění fondu</small><strong id="monthFund"></strong></div>
+              <div><small id="monthBalanceLabel"></small><strong id="monthBalance"></strong></div>
+              <div><small>Přesčas</small><strong id="monthExtra"></strong></div>
+            </section>
+            <div class="weekdays" aria-hidden="true">
+              <span>Po</span><span>Út</span><span>St</span><span>Čt</span><span>Pá</span
+              ><span>So</span><span>Ne</span>
+            </div>
+            <div class="calendar" id="calendar"></div>
+            <article id="chosen" aria-live="polite"></article><div class="calendar-agenda" id="calendarAgenda" hidden></div>
+            <footer
+              class="calendar-legend"
+              aria-label="Vysvětlivky barev směn"
+              title="Barevný proužek ve směně ukazuje poměr hodin práce, částečného volna a přesčasu, nikoliv jejich časové pořadí."
+            >
+              <span><i class="dot green"></i> Denní</span
+              ><span><i class="dot purple"></i> Noční</span
+              ><span><i class="dot overtime-25"></i> Přesčas 25 %</span
+              ><span><i class="dot overtime-50"></i> Přesčas 50 %</span>
+              <span><i class="dot red"></i> Dovolená</span
+              ><span><i class="dot teal"></i> Regenerace</span
+              ><span><i class="dot blue"></i> Náhradní volno</span>
+              <span><i class="dot cyan"></i> Lékař</span><span><i class="dot pink"></i> Nemoc</span
+              ><span class="legend-wide"><i class="dot gray"></i> Placený svátek / jiné volno</span>
+              <span id="cycleLegend" hidden><i class="dot cycle"></i> Cyklus 4/4</span>
+            </footer>
+          </div>
+        </section>
+        <section id="menuPanel" class="panel menu-panel" hidden></section>
+        <section id="leavePanel" class="panel" hidden>
+          <button class="text-action settings-back" type="button" data-view="menu">‹ Menu</button>
+          <header class="view-title"><h1>Dovolená a další volno</h1></header>
+          <div class="section-head"><select id="leaveYear" aria-label="Rok"></select></div>
+          <form id="recoveryForm">
+            <label for="recoveryAnnual">Regenerační volno · roční nárok ve směnách</label>
+            <div><input id="recoveryAnnual" type="number" inputmode="numeric" min="0" step="1" required />
+              <button type="submit" class="primary">Uložit nárok</button></div>
+            <small id="recoveryStatus" role="status"></small>
+          </form>
+          <div id="leaveCards" class="leave-grid"></div>
+          <div class="list-card">
+            <h2>Přehled čerpání</h2>
+            <div id="leaveList"></div>
+          </div>
+        </section>
+        <section id="salaryPanel" class="panel" hidden>
+          <div class="top"><h1>Výplata</h1><select id="salaryYear" aria-label="Rok"></select></div>
+<button class="estimate" id="currentMonthDetail"><span class="top">Odhad čisté mzdy<strong id="currentMonthLabel"></strong></span><span id="currentMonthNet"></span></button>
+<div class="trend"><strong>Vývoj čisté mzdy</strong><div id="salaryChart"></div></div>
+<details open id="salaryMonths"><summary>Přehled měsíců <small>12 měsíců</small><svg aria-hidden="true" class="lucide lucide-chevron-down"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m6 9 6 6 6-6" />
+</svg></summary>
+<div id="salaryTable"></div><div class="top yearly">Odhad za rok <strong id="yearNet"></strong></div>
+<button class="outline" id="salaryCurrentMonth">Tento měsíc</button></details>
+</section>
+        <section id="settingsPanel" class="panel" hidden>
+          <div data-setup-exclude>
+            <button type="button" class="text-action settings-back" data-view="menu">‹ Menu</button>
+            <header class="view-title"><h1>Práce a plat</h1></header>
+            <div id="settingsCategoryTabs" class="segmented">
+              <button type="button" data-settings-category="pay" class="active">Plat</button
+              ><button type="button" data-settings-category="work">Práce</button
+              ><button type="button" data-settings-category="tax">Daně</button
+              ><button type="button" data-settings-category="data">Data</button>
+            </div>
+          </div>
+          <form id="settingsForm" class="settings-categories">
+            <fieldset>
+              <legend>Platnost nastavení</legend>
+              <label
+                >Uložit platové nastavení od měsíce<input
+                  id="settingsEffectiveFrom"
+                  type="month"
+                  required
+              /></label>
+              <p class="tariff-hint">
+                Tarif, úvazek, příplatky a daňové údaje budou platit od zvoleného měsíce. Dřívější
+                výpočty a uzavřené měsíce zůstanou zachované.
+              </p>
+              <div id="settingsHistoryList" class="tariff-hint"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Platová tabulka</legend>
+              <div class="settings-grid">
+                <label
+                  >Platová tabulka<select name="tariffTable">
+                    <option value="1">Č. 1 – obecná</option>
+                    <option value="2">Č. 2 – zdravotní a sociální profese</option>
+                    <option value="3">Č. 3 – lékaři a farmaceuti</option>
+                    <option value="4">Č. 4 – pedagogové</option>
+                  </select></label
+                ><label>Platová třída<input name="grade" type="number" min="1" max="16" /></label
+                ><label
+                  >Započitatelná praxe nyní (roky)<input
+                    name="creditedYears"
+                    type="number"
+                    min="0"
+                    max="60"
+                    step="0.01" /></label
+                ><label
+                  >Měsíc navýšení praxe<select name="practiceAnniversaryMonth">
+                    <option value="1">Leden</option>
+                    <option value="2">Únor</option>
+                    <option value="3">Březen</option>
+                    <option value="4">Duben</option>
+                    <option value="5">Květen</option>
+                    <option value="6">Červen</option>
+                    <option value="7">Červenec</option>
+                    <option value="8">Srpen</option>
+                    <option value="9">Září</option>
+                    <option value="10">Říjen</option>
+                    <option value="11">Listopad</option>
+                    <option value="12">Prosinec</option>
+                  </select></label
+                ><label>Platový stupeň<input name="step" type="number" min="1" max="12" /></label
+                ><label
+                  >Tarifní plat (Kč)<input name="tariff" type="number" min="0" step="1" /></label
+                ><label>Úvazek (%)<input name="employment" type="number" min="1" max="100" /></label
+                ><label class="check"
+                  ><input name="tariffAuto" type="checkbox" /> Automatický tarif podle měsíce</label
+                >
+              </div>
+              <p id="tariffHint" class="tariff-hint"></p>
+            </fieldset>
+            <fieldset>
+              <legend>Příplatky a průměry</legend>
+              <div class="settings-grid">
+                <label>Osobní příplatek (Kč)<input name="personal" type="number" min="0" /></label
+                ><label>Rizikový příplatek (Kč)<input name="risk" type="number" min="0" /></label
+                ><label
+                  >Průměrný hodinový výdělek (Kč/h)<input
+                    name="averageHourly"
+                    type="number"
+                    min="0"
+                    step="0.01" /></label
+                ><label
+                  >Průměr / náhrada za nemoc (Kč / 8h směna)<input
+                    name="sicknessAverage"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                /></label>
+                <div class="automatic-rates">
+                  <small>AUTOMATICKÉ PŘÍPLATKY</small><strong>Víkend 25 % · noc 10 % (MP Praha 20 %)</strong>
+                </div>
+              </div>
+              <div class="custom-allowances">
+                <h2>Vlastní měsíční příplatky</h2>
+                <div id="allowanceRows"></div>
+                <button class="outline" id="addAllowance" type="button">＋ Přidat příplatek</button>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Daňové slevy</legend>
+              <div class="settings-grid">
+                <label class="check"
+                  ><input name="taxCredit" type="checkbox" /> Uplatnit základní slevu na
+                  poplatníka</label
+                ><label
+                  >Invalidita<select name="disability">
+                    <option value="0">Bez invalidity</option>
+                    <option value="1">I. stupeň – sleva 210 Kč měsíčně</option>
+                    <option value="2">II. stupeň – sleva 210 Kč měsíčně</option>
+                    <option value="3">III. stupeň – sleva 420 Kč měsíčně</option>
+                  </select></label
+                ><label
+                  >Počet dětí pro daňové zvýhodnění<input
+                    name="children"
+                    type="number"
+                    min="0"
+                    max="20"
+                    step="1"
+                /></label>
+              </div>
+              <p class="tariff-hint">
+                Orientační měsíční sazby 2026: první dítě 1 267 Kč, druhé 1 860 Kč, každé další 2
+                320 Kč. Daňový bonus počítáme při hrubé mzdě alespoň 11 200 Kč.
+              </p>
+            </fieldset>
+            <fieldset>
+              <legend>Pracovní režim</legend>
+              <div class="settings-grid">
+                <label
+                  >Směnný provoz<select name="shiftPattern">
+                    <option value="manual">Ruční plánování</option>
+                    <option value="4d4">4 denní · 4 dny volna (okrsek)</option>
+                    <option value="2d2n4">2 denní · 2 noční · 4 dny volna</option>
+                  </select></label
+                ><label
+                  >Denní norma pro výpočet fondu (h)<input
+                    name="dailyHours"
+                    type="number"
+                    min="0.25"
+                    max="12"
+                    step="0.25"
+                    required /></label
+                ><label
+                  >Začátek pracovního týdne<select name="restWeekStart">
+                    <option value="1">Pondělí</option>
+                    <option value="2">Úterý</option>
+                    <option value="3">Středa</option>
+                    <option value="4">Čtvrtek</option>
+                    <option value="5">Pátek</option>
+                    <option value="6">Sobota</option>
+                    <option value="0">Neděle</option>
+                  </select></label
+                ><label
+                  >Začátek periody (první denní směna)<input name="cycleStart" type="date"
+                /></label>
+              </div>
+              <p id="workModeHint" class="tariff-hint">
+                Denní 6:30–19:00 · noční 18:30–7:00. Obě směny mají 11 hodin práce a 90 minut pauzu.
+              </p>
+              <button type="button" class="outline" id="fillCycle">
+                Doplnit směny pro zobrazený měsíc
+              </button>
+              <p class="tariff-hint">
+                Doplní se pouze prázdné dny; již uložené směny a volno se zachovají.
+              </p>
+            </fieldset>
+            <fieldset>
+              <legend>Dovolená a regenerační volno</legend>
+              <div class="settings-grid">
+                <label
+                  >Roční nárok na dovolenou (h)<input
+                    name="vacationTotal"
+                    type="number"
+                    min="0"
+                    step="0.25"
+                    required
+                /></label>
+                <label>Rok pro regeneraci
+                  <select id="settingsRecoveryYear"></select>
+                </label>
+                <label>Roční nárok na regenerační volno (směny)
+                  <input id="settingsRecoveryTotal" aria-describedby="recoveryPraha" type="number" inputmode="numeric"
+                    min="0" max="9007199254740991" step="1" required />
+                </label>
+              </div>
+              <p class="tariff-hint" id="recoveryPraha">
+                Po 5 letech nepřetržitého pracovního poměru u MP Praha mají zaměstnanci
+                nárok na <strong>3 dny</strong> regeneračního volna ročně.
+                Po 10 letech nepřetržitého pracovního poměru se nárok zvyšuje
+                na <strong>6 dní</strong> ročně.
+              </p>
+              <p class="tariff-hint" id="settingsRecoveryHint" role="status"></p>
+            </fieldset>
+            <button class="primary settings-save" type="submit">Uložit nastavení</button>
+          </form>
+          <div class="backup">
+            <h2>Úvodní nastavení</h2>
+            <button class="outline" id="reopenSetup" type="button">
+              Spustit průvodce nastavením
+            </button>
+          </div>
+          <div class="backup">
+            <h2>Import plánu směn</h2>
+            <p>Načtěte soubor Excel s listem OKRSKÁŘI a vyberte své jméno a měsíce.</p>
+            <button class="outline" id="openExcelImport" type="button">
+              Importovat plán z Excelu
+            </button>
+          </div>
+          <div class="backup">
+            <h2>Záloha dat</h2>
+            <p>Zálohu lze uložit lokálně nebo přes systémový výběr souborů na Google Disk. Šifrovaná záloha je chráněná heslem a bez něj ji nikdo nepřečte. Heslo nelze obnovit, proto si ho poznamenejte.</p>
+            <div class="actions">
+              <button class="outline" id="exportBackup">Exportovat zálohu</button
+              ><button class="outline" id="exportEncryptedBackup">Exportovat šifrovaně</button
+              ><label class="outline file-label"
+                >Obnovit zálohu<input
+                  id="importBackup"
+                  type="file"
+                  accept=".json,application/json,text/plain"
+              /></label>
+            </div>
+            <p id="backupStatus" role="status" aria-live="polite"></p>
+          </div>
+          <div class="backup">
+            <h2>Vymazání dat</h2>
+            <p>Vymažte všechna data aplikace nebo směny a odměny vybraných měsíců.</p>
+            <button class="danger" id="openDeleteData" type="button">Vymazat data</button>
+          </div>
+        </section>
+      </main>
+    </div>
+    <nav class="bottom-tabs" aria-label="Záložky">
+      <button data-view="overview" class="active">
+        <svg aria-hidden="true" class="lucide lucide-globe"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+  <path d="M2 12h20" />
+</svg>Přehled</button
+      ><button data-view="calendar">
+        <svg aria-hidden="true" class="lucide lucide-calendar-days"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8 2v3" />
+  <path d="M16 2v3" />
+  <rect x="3" y="3" width="18" height="18" rx="2" />
+  <path d="M3 9h18" />
+  <path d="M8 13h.01" />
+  <path d="M12 13h.01" />
+  <path d="M16 13h.01" />
+  <path d="M8 17h.01" />
+  <path d="M12 17h.01" />
+  <path d="M16 17h.01" />
+</svg>Směny</button
+      ><button data-view="salary">
+        <svg aria-hidden="true" class="lucide lucide-coins"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M13.744 17.736a6 6 0 1 1-7.48-7.48" />
+  <path d="M15 6h1v4" />
+  <path d="m6.134 14.768.866-.5 2 3.464" />
+  <circle cx="16" cy="8" r="6" />
+</svg>Výplata</button
+      ><button data-view="menu"><svg aria-hidden="true" class="lucide lucide-menu"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M4 5h16" />
+  <path d="M4 12h16" />
+  <path d="M4 19h16" />
+</svg>Menu</button>
+    </nav>
+    <dialog id="encryptBackupDialog" aria-labelledby="encryptBackupTitle">
+      <form class="dialog-body" id="encryptBackupForm" method="dialog">
+        <h2 id="encryptBackupTitle">Šifrovaná záloha</h2>
+        <p>Zvolte heslo alespoň o 8 znacích. Bez hesla zálohu nelze obnovit a heslo nelze zjistit.</p>
+        <label
+          >Heslo<input
+            id="encryptBackupPassword"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            required /></label
+        ><label
+          >Heslo znovu<input
+            id="encryptBackupRepeat"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            required
+        /></label>
+        <p id="encryptBackupError" role="alert" aria-live="assertive"></p>
+        <footer>
+          <button class="outline" type="button" id="cancelEncryptBackup">Zrušit</button
+          ><button class="primary" type="submit" id="confirmEncryptBackup">Uložit zálohu</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog id="decryptBackupDialog" aria-labelledby="decryptBackupTitle">
+      <form class="dialog-body" id="decryptBackupForm" method="dialog">
+        <h2 id="decryptBackupTitle">Zadejte heslo zálohy</h2>
+        <p id="decryptBackupName"></p>
+        <label
+          >Heslo<input
+            id="decryptBackupPassword"
+            type="password"
+            autocomplete="current-password"
+            required
+        /></label>
+        <p id="decryptBackupError" role="alert" aria-live="assertive"></p>
+        <footer>
+          <button class="outline" type="button" id="cancelDecryptBackup">Zrušit</button
+          ><button class="primary" type="submit" id="confirmDecryptBackup">Odemknout</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog id="restoreBackupDialog" aria-labelledby="restoreBackupTitle">
+      <div class="dialog-body">
+        <h2 id="restoreBackupTitle">Obnovit zálohu?</h2>
+        <p id="restoreBackupSummary"></p>
+        <footer>
+          <button class="outline" type="button" id="cancelRestoreBackup">Zrušit</button
+          ><button class="primary" type="button" id="confirmRestoreBackup">Obnovit data</button>
+        </footer>
+      </div>
+    </dialog>
+    <dialog id="setupDialog" aria-labelledby="setupTitle">
+      <div class="dialog-body">
+        <header><h2 id="setupTitle">Vítejte v aplikaci Směny</h2></header>
+        <p id="setupProgress" role="status"></p>
+        <div class="backup setup-restore" id="setupRestore">
+          <h2>Přecházíte z jiného telefonu?</h2>
+          <p>
+            Data se mezi telefony automaticky nepřenášejí. Obnovte je ze zálohy (soubor .json, také
+            šifrovaný) uložené na Disku nebo ve složce automatických záloh.
+          </p>
+          <button type="button" class="outline" id="setupRestoreBackup">Obnovit ze zálohy</button>
+        </div>
+        <div id="setupContent">
+          <div class="backup setup-precinct" id="setupPrecinct"><h2>Profil uživatele</h2></div>
+        </div>
+        <footer>
+          <button type="button" class="outline" id="skipSetup">Přeskočit</button
+          ><button type="button" class="outline" id="setupBack">Zpět</button
+          ><button type="button" class="primary" id="setupNext">Další</button>
+        </footer>
+      </div>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <dialog id="shiftDialog">
+      <form method="dialog" id="shiftForm">
+        <header>
+          <div>
+            <p class="eyebrow">PLÁN SMĚNY</p>
+            <h2 id="shiftDialogTitle">Přidat směnu</h2>
+          </div>
+          <button class="close" value="cancel" aria-label="Zavřít">×</button>
+        </header>
+        <label class="evidence-mode"
+          >Upravuji<select id="shiftEvidenceMode">
+            <option value="plan">Původní plán</option>
+            <option value="actual">Skutečný průběh směny</option>
+          </select></label
+        >
+        <p id="shiftEvidenceHint" class="tariff-hint"></p>
+        <label
+          >Způsob sjednání přesčasu<select name="overtimeBasis">
+            <option value="unknown">Neurčeno</option>
+            <option value="ordered">Nařízený</option>
+            <option value="agreed">Dohodnutý</option>
+          </select></label
+        ><label class="check shift-overtime-toggle"
+          ><input name="wholeOvertime" type="checkbox" /> Označit směnu jako přesčas (mimo měsíční
+          fond)</label
+        >
+        <div class="form-grid">
+          <label>Datum<input name="date" type="date" required /></label
+          ><label
+            >Typ<select name="type">
+              <option value="daily">D · Denní</option>
+              <option value="night">N · Noční</option>
+              <option value="vacation">ŘD · Dovolená</option>
+              <option value="recovery">REG · Regenerační volno</option>
+              <option value="shiftOff">SmV · Směnové volno (vyrovnání)</option>
+              <option value="compensatory">NV · Náhradní volno</option>
+              <option value="sickness">PN · Nemoc</option>
+              <option value="doctor">PVL · Lékař (placené volno)</option>
+              <option value="holidayPaid">Sv · Placený svátek</option>
+              <option value="otherLeave">V · Jiné volno</option>
+            </select></label
+          >
+          <label
+            ><span id="shiftLengthLabel">Délka směny</span><select name="length">
+              <option>8</option>
+              <option>9</option>
+              <option>10</option>
+              <option>11</option>
+            </select></label
+          >
+          <label id="shiftOffHoursLabel" hidden
+            >Evidence SmV (h, pouze informativně)<input
+              name="shiftOffHours"
+              type="number"
+              min="0"
+              max="24"
+              step="0.25"
+              value="0"
+          /></label>
+          <label>Začátek<input name="start" type="time" value="06:30" /></label
+          ><label>Ruční konec<input name="manualEnd" type="time" /></label
+          ><label
+            >Lékař během směny (h)<input
+              name="doctorHours"
+              type="number"
+              min="0"
+              step="0.25"
+              value="0" /></label
+          ><label
+            >Dovolená během směny (h)<input
+              name="vacationHours"
+              type="number"
+              min="0"
+              step="0.25"
+              value="0"
+          /></label>
+          <label
+            ><span id="overtimeHoursTitle">Přesčas ve směně (h)</span
+            ><input name="overtime" type="number" min="0" step="0.25" value="0" /></label
+          ><label
+            >Příplatek za přesčas<select name="overtimeRate">
+              <option value="auto">Automaticky podle plánu</option>
+              <option value="25">Ručně 25 %</option>
+              <option value="50">Ručně 50 %</option>
+            </select></label
+          ><label class="check"
+            ><input name="overtimeAsLeave" type="checkbox" /> Místo příplatku náhradní volno</label
+          >
+          <label data-added-overtime hidden
+            >Přidaný přesčas (h)<input
+              name="extraOvertime"
+              type="number"
+              min="0"
+              step="0.25"
+              value="0" /></label
+          ><input name="extraOvertimeRate" type="hidden" value="25" /><label
+            data-added-overtime
+            class="check"
+            hidden
+            ><input name="extraAsLeave" type="checkbox" /> Přidaný přesčas jako náhradní
+            volno</label
+          >
+          <label
+            >Část směny jako náhradní volno (h)<input
+              name="compensatoryHours"
+              type="number"
+              min="0"
+              step="0.25"
+              value="0" /></label
+          ><label class="check"
+            ><input name="holidayWorked" type="checkbox" /> Svátek odpracován (+100 %)</label
+          ><label
+            >Odpracováno ve svátek (h)<input
+              name="holidayHours"
+              type="number"
+              min="0"
+              step="0.25" /></label
+          ><label class="wide">Poznámka<textarea name="note" rows="2"></textarea></label>
+        </div>
+        <p class="editor-note" id="editorModeDescription">
+          Uložte plán nebo zaznamenejte skutečný průběh. Původní plán zůstává zachovaný.
+        </p>
+        <p id="shiftSummary" class="form-summary"></p>
+        <p id="shiftOvertimeRule" class="tariff-hint"></p>
+        <button type="button" class="outline" id="explainShiftOvertime">
+          Proč tento příplatek?</button
+        ><button type="button" class="outline" id="restorePlannedShift">
+          Vrátit evidenci k původnímu plánu
+        </button>
+        <div id="shiftRestPreview" class="rest-preview" role="status" aria-live="polite"></div>
+        <footer>
+          <button class="danger" type="button" id="deleteShift">Smazat</button><span></span
+          ><button class="outline" value="cancel">Zrušit</button
+          ><button class="primary" value="default" id="saveShift">Uložit</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog id="overtimeDialog">
+      <form method="dialog" id="overtimeForm">
+        <header>
+          <div>
+            <p class="eyebrow">PŘESČAS</p>
+            <h2>Přidat přesčas</h2>
+          </div>
+          <button class="close" value="cancel">×</button>
+        </header>
+        <div class="form-grid">
+          <label class="wide">Kdy přidat přesčas<select name="placement"><option value="">Samostatně / po směně</option></select></label>
+          <p id="beforeShiftTime" class="wide tariff-hint" hidden></p>
+          <label>Datum<input name="date" type="date" required /></label
+          ><label
+            >Počet hodin<input name="hours" type="number" min="0.25" step="0.25" required /></label
+          ><label>Začátek přesčasu<input name="start" type="time" required value="06:30" /></label
+          ><label
+            >Způsob sjednání přesčasu<select name="basis">
+              <option value="unknown">Neurčeno</option>
+              <option value="ordered">Nařízený</option>
+              <option value="agreed">Dohodnutý</option>
+            </select></label
+          ><label
+            >Příplatek za přesčas<select name="rateChoice">
+              <option value="auto">Automaticky podle plánu</option>
+              <option value="25">Ručně 25 %</option>
+              <option value="50">Ručně 50 %</option>
+            </select></label
+          ><label class="check"
+            ><input name="asLeave" type="checkbox" /> Náhradní volno místo příplatku</label
+          >
+        </div>
+        <p id="overtimeRulePreview" class="form-summary" role="status" aria-live="polite"></p>
+        <button type="button" class="outline" id="explainDraftOvertime">
+          Proč tento příplatek?
+        </button>
+        <footer>
+          <span></span><span></span><button class="outline" value="cancel">Zrušit</button
+          ><button class="primary" value="default" id="saveOvertime">Uložit</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog id="dayDialog">
+      <div class="dialog-body">
+        <header>
+          <div>
+            <p class="eyebrow">SMĚNY V TOMTO DNI</p>
+            <h2 id="dayTitle"></h2>
+            <p id="dayHoliday"></p>
+          </div>
+          <button class="close" id="closeDay">×</button>
+        </header>
+        <div id="dayShifts"></div>
+        <label id="dayDoctorShiftLabel" hidden>
+          Směna pro záznam lékaře
+          <select id="dayDoctorShift"></select>
+        </label>
+        <footer>
+          <button type="button" class="outline" id="addDayDoctor">＋ Přidat lékaře</button>
+          <button type="button" class="primary" id="addDayShift">＋ Přidat směnu</button>
+        </footer>
+      </div>
+    </dialog>
+    <dialog id="overtimeExplanationDialog" aria-labelledby="overtimeExplanationTitle">
+      <div class="dialog-body">
+        <header>
+          <h2 id="overtimeExplanationTitle">Vysvětlení příplatku</h2>
+          <button type="button" class="close" id="closeOvertimeExplanation" aria-label="Zavřít">
+            ×
+          </button>
+        </header>
+        <div id="overtimeExplanationContent"></div>
+      </div>
+    </dialog>
+    <dialog id="changeHistoryDialog" aria-labelledby="changeHistoryTitle">
+      <div class="dialog-body">
+        <header>
+          <h2 id="changeHistoryTitle">Historie změn</h2>
+          <button type="button" class="close" id="closeChangeHistory" aria-label="Zavřít">×</button>
+        </header>
+        <p class="tariff-hint">
+          Posledních 20 změn v tomto zařízení. Uzavřené měsíce chrání i vrácení změny.
+        </p>
+        <div class="actions">
+          <button type="button" class="outline" id="undoChange">Vrátit poslední změnu</button
+          ><button type="button" class="outline" id="redoChange">Zopakovat změnu</button>
+        </div>
+        <div id="changeHistoryList"></div>
+      </div>
+    </dialog>
+    <dialog id="scheduleExportDialog" aria-labelledby="scheduleExportTitle">
+      <div class="dialog-body">
+        <header>
+          <h2 id="scheduleExportTitle">Export měsíčního rozpisu</h2>
+          <button type="button" class="close" id="closeScheduleExport" aria-label="Zavřít">
+            ×
+          </button>
+        </header>
+        <p id="scheduleExportDescription"></p>
+        <div class="actions export-actions">
+          <button type="button" class="primary" id="exportSchedulePDF">Uložit PDF</button
+          ><button type="button" class="outline" id="exportSchedulePNG">Uložit obrázek PNG</button
+          ><button type="button" class="outline" id="exportScheduleICS">
+            Export ICS pro kalendář
+          </button>
+        </div>
+        <p id="scheduleExportStatus" role="status" aria-live="polite"></p>
+      </div>
+    </dialog>
+    <dialog id="monthLockDialog" aria-labelledby="monthLockTitle">
+      <div class="dialog-body">
+        <header>
+          <h2 id="monthLockTitle"></h2>
+          <button type="button" class="close" id="closeMonthLock" aria-label="Zavřít">×</button>
+        </header>
+        <p id="monthLockSummary"></p>
+        <div id="monthLockChecklist" role="status"></div>
+        <footer>
+          <button type="button" class="outline" id="cancelMonthLock">Zrušit</button
+          ><button type="button" class="primary" id="confirmMonthLock">Uzavřít měsíc</button>
+        </footer>
+      </div>
+    </dialog>
+    <dialog id="planBlockedDialog" aria-labelledby="planBlockedTitle">
+      <div class="dialog-body">
+        <header>
+          <h2 id="planBlockedTitle">Směnu nelze přidat</h2>
+          <button class="close" type="button" id="closePlanBlocked" aria-label="Zavřít">×</button>
+        </header>
+        <div id="planBlockedContent"></div>
+        <footer>
+          <button type="button" class="primary" id="backPlanBlocked">Zpět k úpravě</button>
+        </footer>
+      </div>
+    </dialog>
+    <dialog id="restCheckDialog" aria-labelledby="restCheckTitle">
+      <div class="dialog-body">
+        <header>
+          <h2 id="restCheckTitle">Kontrola odpočinku</h2>
+          <button type="button" class="close" id="closeRestCheck" aria-label="Zavřít">×</button>
+        </header>
+        <div id="restCheckContent"></div>
+      </div>
+    </dialog>
+    <dialog id="aboutDialog" aria-labelledby="aboutTitle">
+      <form method="dialog" class="dialog-body about-content">
+        <header>
+          <h2 id="aboutTitle">O aplikaci</h2>
+          <button class="close" aria-label="Zavřít">×</button>
+        </header>
+        <img src="/icon.png" alt="Logo aplikace Směny" width="112" height="112" />
+        <h3>Směny</h3>
+        <p>Plánování směn, evidence pracovní doby a volna s orientačním výpočtem výplaty.</p>
+        <p>
+          Aplikace byla primárně vytvořena pro okrskáře MP Prahy 6 a podle toho je uzpůsobena, ale s
+          malým omezením ji mohou používat i jiní zaměstnanci státní správy.
+        </p>
+        <p>Verze 1.0.124</p>
+        <p>© 2026 Aleš Slánička</p>
+      </form>
+    </dialog>
+    <dialog id="salaryDetailDialog">
+      <div class="dialog-body">
+        <header>
+          <div>
+            <p class="eyebrow">PODROBNÝ VÝPOČET VÝPLATY</p>
+            <h2 id="salaryDetailTitle"></h2>
+          </div>
+          <button class="close" id="closeSalaryDetail" aria-label="Zavřít">×</button>
+        </header>
+        <div id="salaryDetailContent"></div>
+        <footer>
+          <span></span><button class="primary" id="closeSalaryDetailFooter">Zavřít</button>
+        </footer>
+      </div>
+    </dialog>
+    <dialog id="excelImportDialog">
+      <div class="dialog-body">
+        <header>
+          <div>
+            <p class="eyebrow">IMPORT PLÁNU</p>
+            <h2>Směny z Excelu</h2>
+          </div>
+          <button class="close" id="closeExcelImport" type="button" aria-label="Zavřít">×</button>
+        </header>
+        <div class="excel-import-fields">
+          <label
+            >Soubor Excel (.xlsx)<input
+              id="excelImportFile"
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" /></label
+          ><label
+            >Jméno<select id="excelImportPersonSelect" disabled>
+              <option value="">Nejprve vyberte soubor</option>
+            </select></label
+          >
+          <div>
+            <div class="month-choice-heading">
+              <strong>Měsíce k importu</strong
+              ><button class="month-toggle" id="toggleExcelMonths" type="button" hidden>
+                Vybrat vše
+              </button>
+            </div>
+            <div id="excelImportMonths" class="month-choice-grid">
+              <p>Nejprve vyberte soubor a jméno.</p>
+            </div>
+          </div>
+        </div>
+        <p id="excelImportStatus" class="excel-import-status" role="status" aria-live="polite">
+          Vyberte sešit obsahující list OKRSKÁŘI.
+        </p>
+        <div id="excelImportPreview" class="excel-import-preview" hidden></div>
+        <footer>
+          <span></span><button class="outline" id="cancelExcelImport" type="button">Zrušit</button
+          ><button class="primary" id="confirmExcelImport" type="button" disabled>
+            Importovat směny
+          </button>
+        </footer>
+      </div>
+    </dialog>
+    <dialog id="deleteDataDialog">
+      <div class="dialog-body">
+        <header>
+          <div>
+            <p class="eyebrow">SPRÁVA DAT</p>
+            <h2>Vymazat data</h2>
+          </div>
+          <button class="close" id="closeDeleteData" type="button" aria-label="Zavřít">×</button>
+        </header>
+        <div class="delete-mode">
+          <label
+            ><input type="radio" name="deleteMode" value="all" checked /> Vymazat vše včetně
+            nastavení</label
+          ><label
+            ><input type="radio" name="deleteMode" value="months" /> Vybrat jednotlivé měsíce</label
+          >
+        </div>
+        <div id="deleteMonthSection" hidden>
+          <p>Vymažou se směny a odměny vybraných měsíců. Nastavení zůstane zachováno.</p>
+          <div id="deleteMonths" class="month-choice-grid"></div>
+        </div>
+        <p id="deleteDataStatus" class="excel-import-status" role="status" aria-live="polite"></p>
+        <footer>
+          <span></span><button class="outline" id="cancelDeleteData" type="button">Zrušit</button
+          ><button class="danger" id="reviewDeleteData" type="button">Pokračovat</button>
+        </footer>
+      </div>
+    </dialog>
+    <dialog id="confirmDeleteDialog">
+      <div class="dialog-body">
+        <header>
+          <div>
+            <p class="eyebrow">POTVRZENÍ</p>
+            <h2>Opravdu vymazat data?</h2>
+          </div>
+        </header>
+        <p id="confirmDeleteSummary" class="delete-confirm-summary"></p>
+        <footer>
+          <span></span><button class="outline" id="cancelConfirmDelete" type="button">Zrušit</button
+          ><button class="danger" id="confirmDeleteData" type="button">Potvrdit</button>
+        </footer>
+      </div>
+    </dialog>
+    <script type="module" src="/src/app.js?v=1.0.110"></script>
+  </body>
+</html>
