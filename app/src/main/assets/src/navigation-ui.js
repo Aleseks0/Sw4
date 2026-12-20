@@ -46,6 +46,8 @@ export function setupNavigation({
       [
         ['Dovolená a další volno', 'Nárok na regeneraci, plán a čerpání', () => switchView('leave')],
         ['Kontrola měsíce', 'Chybějící údaje a podezřelé záznamy', () => tool('check')],
+        ['Příští výplata', 'Odhad za letošní měsíc podle zadaných směn', () => tool('pay')],
+        ['Roční souhrn', 'Měsíce roku, hodiny a výplaty', () => tool('year')],
         ['Náhradní volno', 'Propojení a termíny', () => tool('credit')],
         ['Limity přesčasů', 'Nařízené, dohodnuté a průměry', () => tool('overtime')],
         ['Žádosti a výměny směn', 'Připravit text ke sdílení', () => tool('request')],

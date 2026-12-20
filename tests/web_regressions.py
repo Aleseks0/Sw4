@@ -89,6 +89,19 @@ def check_checklist_link(page):
     assert not page.locator("#assistantDialog").is_visible()
     assert "12. ledna" in page.locator("#dayTitle").inner_text()
     page.locator("#closeDay").click()
+    check_overview_tools(page)
+
+
+def check_overview_tools(page):
+    """Every overview section has a menu entry and renders something."""
+    for entry, title in [("Příští výplata", "Příští výplata"), ("Roční souhrn", "Roční souhrn")]:
+        page.locator('[data-view="menu"]:visible').last.click()
+        page.locator("#menuPanel input[type=search]").fill(entry.lower())
+        page.get_by_role("button", name=entry).click()
+        assert title in page.locator("#assistantTitle").inner_text()
+        page.wait_for_function("document.querySelector('#assistantContent').children.length > 0")
+        assert page.locator("#assistantContent").inner_text().strip()
+        page.locator("#closeAssistant").click()
 
 
 def check_restore_from_setup(page, tmp):
