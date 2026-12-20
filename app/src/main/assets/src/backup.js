@@ -31,11 +31,10 @@ export function parseBackup(text) {
     throw Error('Záloha obsahuje neplatné údaje směn. Původní data nebyla změněna.');
   return data;
 }
-export async function readBackup(file) {
+export async function readBackupText(file) {
   if (!file) throw Error('Nebyl vybrán soubor zálohy.');
   if (file.size > 16 * 1024 * 1024) throw Error('Soubor zálohy je příliš velký (maximum 16 MB).');
-  const text =
-    typeof file.text === 'function'
+  return typeof file.text === 'function'
       ? await file.text()
       : await new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -48,5 +47,7 @@ export async function readBackup(file) {
             );
           reader.readAsText(file);
         });
-  return parseBackup(text);
+}
+export async function readBackup(file) {
+  return parseBackup(await readBackupText(file));
 }

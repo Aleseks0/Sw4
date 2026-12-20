@@ -1,6 +1,7 @@
 """Run with Python 3 and Playwright. Uses only a temporary browser profile."""
 
 from contextlib import contextmanager
+import tempfile
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -31,7 +32,36 @@ def asset_server():
             thread.join()
 
 
-def check_full_erasure(page):
+def check_encrypted_backup(page, tmp):
+    password = "tajné heslo 2026"
+    page.locator("#exportEncryptedBackup").click()
+    page.locator("#encryptBackupPassword").fill(password)
+    page.locator("#encryptBackupRepeat").fill("jine heslo 2026")
+    page.locator("#confirmEncryptBackup").click()
+    assert "neshodují" in page.locator("#encryptBackupError").inner_text()
+    page.locator("#encryptBackupRepeat").fill(password)
+    with page.expect_download() as download:
+        page.locator("#confirmEncryptBackup").click()
+    path = Path(tmp) / "zaloha.enc.json"
+    download.value.save_as(path)
+    text = path.read_text(encoding="utf-8")
+    assert "cz.smeny.backup.encrypted" in text and "Testovací směna" not in text
+    assert not page.locator("#encryptBackupDialog").is_visible()
+
+    page.locator("#importBackup").set_input_files(path)
+    page.locator("#decryptBackupPassword").fill("spatne heslo 2026")
+    page.locator("#confirmDecryptBackup").click()
+    page.wait_for_function("document.querySelector('#decryptBackupError').textContent.includes('Heslo nesouhlasí')")
+    assert page.locator("#decryptBackupDialog").is_visible()
+    page.locator("#decryptBackupPassword").fill(password)
+    page.locator("#confirmDecryptBackup").click()
+    page.locator("#restoreBackupDialog").wait_for(state="visible")
+    assert "1 směn" in page.locator("#restoreBackupSummary").inner_text()
+    page.locator("#confirmRestoreBackup").click()
+    assert page.evaluate("JSON.parse(localStorage['smeny-v2']).shifts[0].note") == "Testovací směna"
+
+
+def check_full_erasure(page, tmp):
     page.locator("#skipSetup").click()
     page.locator("#skipQuickGuide").click()
     page.locator("#overviewShiftDetail").click()
@@ -42,6 +72,7 @@ def check_full_erasure(page):
     page.locator('[data-view="menu"]:visible').last.click()
     page.locator("#menuPanel input[type=search]").fill("zálohy")
     page.get_by_role("button", name="Zálohy a obnova").click()
+    check_encrypted_backup(page, tmp)
     page.locator("#openDeleteData").click()
     page.locator('input[name="deleteMode"][value="all"]').check()
     page.locator("#reviewDeleteData").click()
@@ -122,7 +153,8 @@ def main():
             page.evaluate("() => navigator.serviceWorker.ready.then(() => true)")
             page.wait_for_function("!!navigator.serviceWorker.controller")
             assert "another-app" in page.evaluate("caches.keys()")
-            check_full_erasure(page)
+            with tempfile.TemporaryDirectory() as tmp:
+                check_full_erasure(page, tmp)
             check_calendar_doctor(page)
             page.locator('[data-view="overview"]:visible').first.click()
             context.new_cdp_session(page).send("Network.clearBrowserCache")
@@ -132,7 +164,7 @@ def main():
         assert page.locator("#overviewPeriod").inner_text().strip()
         assert not errors, errors
         browser.close()
-    print("OK: full erasure, doctor entry, isolated caches and offline restart")
+    print("OK: encrypted backup, full erasure, doctor entry, isolated caches and offline restart")
 
 
 if __name__ == "__main__":

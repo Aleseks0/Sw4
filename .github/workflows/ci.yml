@@ -27,6 +27,8 @@ jobs:
           python-version: '3.12'
       - name: Výpočty výplatní pásky
         run: node tests/payslip.mjs
+      - name: Šifrování zálohy
+        run: node tests/backup-crypto.mjs
       - name: Regresní test v prohlížeči
         run: |
           python -m pip install playwright

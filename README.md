@@ -82,6 +82,10 @@ Při přípravě tohoto archivu prošla sestavení `assembleDebug` a `assembleRe
 - `exportFileBase64` zvládne neplatná data bez pádu aplikace a oznámí neúspěch.
 - Automatická záloha při selhání opakuje pokus po 1, 2, 4, 8 a 16 hodinách, poté denně. Pokud poslední úspěšná záloha stárne přes 3 dny, zobrazí se upozornění.
 
+## Šifrovaná záloha
+
+V Menu → Záloha a obnova přibyla volba **Exportovat šifrovaně**. Záloha se zašifruje v zařízení heslem o nejméně 8 znacích (PBKDF2-SHA-256, 600 000 iterací, AES-256-GCM; hlavička je součástí autentizace). Soubor `smeny-zaloha-….enc.json` je JSON s formátem `cz.smeny.backup.encrypted`. Heslo se nikde neukládá a nelze ho obnovit. Při **Obnovit zálohu** aplikace šifrovaný soubor pozná sama a vyžádá heslo; špatné heslo nebo poškozený soubor nic nezmění. Starší nešifrované zálohy se obnovují jako dřív. Automatické zálohy do vybrané složky zůstávají nešifrované, protože aplikace heslo neuchovává.
+
 ## Průběžná kontrola (CI)
 
 Workflow `.github/workflows/ci.yml` při každém pushi a pull requestu spustí `tests/payslip.mjs`, webový regresní test v Chromiu, `assembleDebug` a `lintDebug` (APK a report lintu se uloží jako artefakty). U pull requestu navíc kontroluje, že změna assetů zvýšila verzi cache v `sw.js`.

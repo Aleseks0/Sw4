@@ -81,7 +81,14 @@ import {
   explainOvertime,
 } from './planning.js?v=1.0.110';
 import { checkRest, restIntervals } from './rest.js?v=1.0.110';
-import { readBackup, parseBackup } from './backup.js?v=1.0.110';
+import { readBackupText, parseBackup } from './backup.js?v=1.0.110';
+import {
+  encryptBackup,
+  decryptBackup,
+  isEncryptedBackup,
+  BackupPasswordError,
+  MIN_PASSWORD_LENGTH,
+} from './backup-crypto.js?v=1.0.110';
 import {
   MONTHS,
   SHIFT_TYPES,
@@ -2762,18 +2769,19 @@ $('confirmDeleteData').addEventListener('click', () => {
     toast(all ? 'Všechna data vymazána' : 'Data vybraných měsíců vymazána');
   }
 });
-$('exportBackup').addEventListener('click', () => {
-  const content = JSON.stringify(
-      {
-        ...state,
-        changeHistory: historyState,
-        format: 'cz.smeny.backup',
-        exportedAt: new Date().toISOString(),
-      },
-      null,
-      2,
-    ),
-    name = `smeny-zaloha-${localIso()}.json`;
+function backupContent() {
+  return JSON.stringify(
+    {
+      ...state,
+      changeHistory: historyState,
+      format: 'cz.smeny.backup',
+      exportedAt: new Date().toISOString(),
+    },
+    null,
+    2,
+  );
+}
+function saveBackupFile(content, name) {
   if (window.SmenyBackup?.exportFileBase64) {
     const bytes = new TextEncoder().encode(content);
     if (bytes.length > 10 * 1024 * 1024) {
@@ -2791,6 +2799,52 @@ $('exportBackup').addEventListener('click', () => {
   }
   downloadBlob(new Blob([content], { type: 'application/json' }), name);
   markBackupSaved();
+}
+$('exportBackup').addEventListener('click', () =>
+  saveBackupFile(backupContent(), `smeny-zaloha-${localIso()}.json`),
+);
+
+// Encrypted export: the password never leaves this form and is not stored.
+function closeEncryptDialog() {
+  $('encryptBackupForm').reset();
+  $('encryptBackupError').textContent = '';
+  $('encryptBackupDialog').close();
+}
+$('exportEncryptedBackup').addEventListener('click', () => {
+  if (!globalThis.crypto?.subtle) {
+    toast('Toto zařízení nepodporuje šifrování.');
+    return;
+  }
+  $('encryptBackupError').textContent = '';
+  $('encryptBackupDialog').showModal();
+  $('encryptBackupPassword').focus();
+});
+$('cancelEncryptBackup').addEventListener('click', closeEncryptDialog);
+$('encryptBackupDialog').addEventListener('close', () => $('encryptBackupForm').reset());
+$('encryptBackupForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const password = $('encryptBackupPassword').value,
+    error = $('encryptBackupError');
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    error.textContent = `Heslo musí mít alespoň ${MIN_PASSWORD_LENGTH} znaků.`;
+    return;
+  }
+  if (password !== $('encryptBackupRepeat').value) {
+    error.textContent = 'Hesla se neshodují.';
+    return;
+  }
+  const button = $('confirmEncryptBackup');
+  button.disabled = true;
+  error.textContent = 'Šifruji…';
+  try {
+    const content = await encryptBackup(backupContent(), password);
+    closeEncryptDialog();
+    saveBackupFile(content, `smeny-zaloha-${localIso()}.enc.json`);
+  } catch (failure) {
+    error.textContent = failure.message;
+  } finally {
+    button.disabled = false;
+  }
 });
 
 let pendingBackup = null,
@@ -2809,6 +2863,53 @@ function reviewBackup(raw, name) {
   $('restoreBackupDialog').showModal();
   backupStatus('Záloha načtena. Potvrďte obnovení dat.');
 }
+// An encrypted file waits here until the right password is entered.
+let pendingEncrypted = null;
+function closeDecryptDialog() {
+  pendingEncrypted = null;
+  $('decryptBackupForm').reset();
+  $('decryptBackupError').textContent = '';
+  $('decryptBackupDialog').close();
+}
+function openBackupText(text, name) {
+  if (!isEncryptedBackup(text)) {
+    reviewBackup(parseBackup(text), name);
+    return;
+  }
+  pendingEncrypted = { text, name };
+  $('decryptBackupName').textContent = `${name} je chráněná heslem.`;
+  $('decryptBackupError').textContent = '';
+  $('decryptBackupDialog').showModal();
+  $('decryptBackupPassword').focus();
+  backupStatus('Záloha je šifrovaná. Zadejte heslo.');
+}
+$('cancelDecryptBackup').addEventListener('click', () => {
+  closeDecryptDialog();
+  backupStatus('Obnovení zrušeno. Data zůstala zachována.');
+});
+$('decryptBackupDialog').addEventListener('close', () => {
+  pendingEncrypted = null;
+  $('decryptBackupForm').reset();
+});
+$('decryptBackupForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!pendingEncrypted) return;
+  const { text, name } = pendingEncrypted,
+    error = $('decryptBackupError'),
+    button = $('confirmDecryptBackup');
+  button.disabled = true;
+  error.textContent = 'Odemykám…';
+  try {
+    const plain = await decryptBackup(text, $('decryptBackupPassword').value);
+    closeDecryptDialog();
+    reviewBackup(parseBackup(plain), name);
+  } catch (failure) {
+    error.textContent = failure.message;
+    if (!(failure instanceof BackupPasswordError)) backupStatus(failure.message);
+  } finally {
+    button.disabled = false;
+  }
+});
 window.receiveNativeBackup = (text, error) => {
   try {
     if (error) throw Error(error);
@@ -2818,7 +2919,7 @@ window.receiveNativeBackup = (text, error) => {
       backupStatus('Výběr zálohy zrušen. Data zůstala zachována.');
       return;
     }
-    reviewBackup(parseBackup(text), 'Vybraná záloha');
+    openBackupText(text, 'Vybraná záloha');
   } catch (error) {
     pendingBackup = null;
     pendingHistory = null;
@@ -2844,7 +2945,7 @@ $('importBackup').addEventListener('change', async (event) => {
   if (!file) return;
   backupStatus('Načítám zálohu…');
   try {
-    reviewBackup(await readBackup(file), `Soubor ${file.name}`);
+    openBackupText(await readBackupText(file), `Soubor ${file.name}`);
   } catch (error) {
     pendingBackup = null;
     pendingHistory = null;

@@ -535,9 +535,10 @@
           </div>
           <div class="backup">
             <h2>Záloha dat</h2>
-            <p>Zálohu lze uložit lokálně nebo přes systémový výběr souborů na Google Disk.</p>
+            <p>Zálohu lze uložit lokálně nebo přes systémový výběr souborů na Google Disk. Šifrovaná záloha je chráněná heslem a bez něj ji nikdo nepřečte. Heslo nelze obnovit, proto si ho poznamenejte.</p>
             <div class="actions">
               <button class="outline" id="exportBackup">Exportovat zálohu</button
+              ><button class="outline" id="exportEncryptedBackup">Exportovat šifrovaně</button
               ><label class="outline file-label"
                 >Obnovit zálohu<input
                   id="importBackup"
@@ -628,6 +629,50 @@
   <path d="M4 19h16" />
 </svg>Menu</button>
     </nav>
+    <dialog id="encryptBackupDialog" aria-labelledby="encryptBackupTitle">
+      <form class="dialog-body" id="encryptBackupForm" method="dialog">
+        <h2 id="encryptBackupTitle">Šifrovaná záloha</h2>
+        <p>Zvolte heslo alespoň o 8 znacích. Bez hesla zálohu nelze obnovit a heslo nelze zjistit.</p>
+        <label
+          >Heslo<input
+            id="encryptBackupPassword"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            required /></label
+        ><label
+          >Heslo znovu<input
+            id="encryptBackupRepeat"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            required
+        /></label>
+        <p id="encryptBackupError" role="alert" aria-live="assertive"></p>
+        <footer>
+          <button class="outline" type="button" id="cancelEncryptBackup">Zrušit</button
+          ><button class="primary" type="submit" id="confirmEncryptBackup">Uložit zálohu</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog id="decryptBackupDialog" aria-labelledby="decryptBackupTitle">
+      <form class="dialog-body" id="decryptBackupForm" method="dialog">
+        <h2 id="decryptBackupTitle">Zadejte heslo zálohy</h2>
+        <p id="decryptBackupName"></p>
+        <label
+          >Heslo<input
+            id="decryptBackupPassword"
+            type="password"
+            autocomplete="current-password"
+            required
+        /></label>
+        <p id="decryptBackupError" role="alert" aria-live="assertive"></p>
+        <footer>
+          <button class="outline" type="button" id="cancelDecryptBackup">Zrušit</button
+          ><button class="primary" type="submit" id="confirmDecryptBackup">Odemknout</button>
+        </footer>
+      </form>
+    </dialog>
     <dialog id="restoreBackupDialog" aria-labelledby="restoreBackupTitle">
       <div class="dialog-body">
         <h2 id="restoreBackupTitle">Obnovit zálohu?</h2>
