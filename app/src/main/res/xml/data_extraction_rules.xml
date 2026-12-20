@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
-    <cloud-backup />
-    <device-transfer />
+    <cloud-backup>
+        <exclude domain="file" path="auto-backup-snapshot.json" />
+        <exclude domain="file" path="auto-backup-snapshot.tmp" />
+        <exclude domain="root" path="app_webview" />
+        <exclude domain="sharedpref" path="auto-backup.xml" />
+        <exclude domain="sharedpref" path="shift-assistant.xml" />
+        <exclude domain="sharedpref" path="app-security.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="auto-backup-snapshot.json" />
+        <exclude domain="file" path="auto-backup-snapshot.tmp" />
+        <exclude domain="sharedpref" path="auto-backup.xml" />
+    </device-transfer>
 </data-extraction-rules>

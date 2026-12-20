@@ -74,3 +74,10 @@ python tests/web_regressions.py
 ```
 
 Při přípravě tohoto archivu prošla sestavení `assembleDebug` a `assembleRelease` a uvedená webová regresní kontrola. Android Lint dokončil `lintDebug` s nulou chyb. Zaznamenal dvě upozornění – zapnutý JavaScript ve WebView, na kterém běží rozhraní aplikace, a možné dvojí vykreslování pozadí v rozvržení widgetu. V rekonstruované části je zachováno všech 19 metod, kterými webové rozhraní komunikuje s Androidem.
+
+## Změny po verzi 1.0.124
+
+- Cloudová záloha a přenos mezi zařízeními vynechávají podklad automatické zálohy, data WebView a nastavení zámku (`full_backup_rules.xml`, `data_extraction_rules.xml`).
+- Assety se nevydávají s hlavičkou `Access-Control-Allow-Origin: *`. CSP navíc obsahuje `frame-ancestors 'none'` a `form-action 'none'`.
+- `exportFileBase64` zvládne neplatná data bez pádu aplikace a oznámí neúspěch.
+- Automatická záloha při selhání opakuje pokus po 1, 2, 4, 8 a 16 hodinách, poté denně. Pokud poslední úspěšná záloha stárne přes 3 dny, zobrazí se upozornění.

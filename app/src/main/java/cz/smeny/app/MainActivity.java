@@ -111,8 +111,7 @@ public class MainActivity extends SecureActivity {
                 if (mime == null) mime = "text/plain";
                 String encoding = mime.startsWith("text/") || mime.contains("javascript") ? "UTF-8" : null;
                 Map<String, String> headers = new HashMap<>();
-                headers.put("Access-Control-Allow-Origin", "*");
-                headers.put("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'");
+                headers.put("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
                 return new WebResourceResponse(mime, encoding, 200, "OK", headers, input);
             } catch (IOException error) {
                 return missing();
@@ -148,9 +147,19 @@ public class MainActivity extends SecureActivity {
 
         @JavascriptInterface
         public void exportFileBase64(String encoded, String name, String mime) {
-            if (encoded != null && encoded.length() <= 16 * 1024 * 1024) {
-                chooseDestination(Base64.decode(encoded, Base64.DEFAULT), name, mime);
+            if (encoded == null || encoded.length() > 16 * 1024 * 1024) {
+                runOnUiThread(() -> notifyExport(false));
+                return;
             }
+            byte[] bytes;
+            try {
+                bytes = Base64.decode(encoded, Base64.DEFAULT);
+            } catch (IllegalArgumentException | OutOfMemoryError error) {
+                runOnUiThread(() -> notifyExport(false));
+                return;
+            }
+            chooseDestination(bytes, name == null || name.isEmpty() ? "smeny-export" : name,
+                    mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
         }
 
         private void chooseDestination(byte[] bytes, String name, String mime) {

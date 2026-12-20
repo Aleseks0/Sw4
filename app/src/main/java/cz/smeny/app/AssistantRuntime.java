@@ -97,4 +97,24 @@ final class AssistantRuntime {
                 .setAutoCancel(true).setShowWhen(true).setWhen(startsAt).build();
         context.getSystemService(NotificationManager.class).notify((int) (event.optLong("at") / 60000), notification);
     }
+
+    private static final int BACKUP_WARNING_ID = 79001;
+
+    static void notifyBackupFailure(Context context) {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return;
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(
+                new NotificationChannel(CHANNEL, "Upozornění před směnou", NotificationManager.IMPORTANCE_DEFAULT));
+        manager.notify(BACKUP_WARNING_ID, new Notification.Builder(context, CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setContentTitle("Automatická záloha selhává")
+                .setContentText("Poslední úspěšná záloha je starší než 3 dny. Zkontrolujte složku pro zálohy.")
+                .setContentIntent(launch(context)).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setAutoCancel(true).build());
+    }
+
+    static void clearBackupWarning(Context context) {
+        context.getSystemService(NotificationManager.class).cancel(BACKUP_WARNING_ID);
+    }
 }

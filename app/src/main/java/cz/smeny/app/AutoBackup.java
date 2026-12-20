@@ -30,6 +30,14 @@ final class AutoBackup {
     static final int FOLDER_REQUEST = 79;
     private static final int SNAPSHOT_LIMIT = 16 * 1024 * 1024;
     private static final long DAY_MS = 86400000L;
+    private static final long HOUR_MS = 3600000L;
+    private static final long WARN_AFTER_MS = 3 * DAY_MS;
+
+    /** Retry delay: 1 h, 2 h, 4 h, 8 h, 16 h, then once a day. A success returns to daily. */
+    static long delayAfterFailures(int failures) {
+        if (failures <= 0) return DAY_MS;
+        return Math.min(DAY_MS, HOUR_MS << Math.min(failures - 1, 5));
+    }
 
     private AutoBackup() {}
 
@@ -129,7 +137,8 @@ final class AutoBackup {
         alarms.cancel(pending);
         SharedPreferences preferences = prefs(context);
         if (!preferences.getBoolean("enabled", false) || preferences.getString("folder", "").isEmpty()) return;
-        long due = Math.max(System.currentTimeMillis() + 60000, preferences.getLong("lastAttempt", 0L) + DAY_MS);
+        long delay = delayAfterFailures(preferences.getInt("failures", 0));
+        long due = Math.max(System.currentTimeMillis() + 60000, preferences.getLong("lastAttempt", 0L) + delay);
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, pending);
     }
 
@@ -189,11 +198,24 @@ final class AutoBackup {
                 }
                 retained.put(location);
             }
-            preferences.edit().putString("copies", retained.toString()).putLong("lastSuccess", now.getTime()).apply();
+            preferences.edit().putString("copies", retained.toString()).putLong("lastSuccess", now.getTime())
+                    .putInt("failures", 0).putLong("firstFailure", 0L).apply();
+            AssistantRuntime.clearBackupWarning(context);
             record(context, "Záloha uložena: " + name + (deletionFailed ? ". Některé starší kopie nelze smazat." : ""));
         } catch (Exception error) {
             if (document != null && !written) deleteDocument(context, document);
             record(context, "Záloha se nezdařila: " + error.getMessage());
+            preferences.edit().putInt("failures", Math.min(preferences.getInt("failures", 0) + 1, 100)).apply();
+            long now = System.currentTimeMillis();
+            long reference = preferences.getLong("lastSuccess", 0L);
+            if (reference == 0L) {
+                reference = preferences.getLong("firstFailure", 0L);
+                if (reference == 0L) {
+                    reference = now;
+                    preferences.edit().putLong("firstFailure", now).apply();
+                }
+            }
+            if (now - reference > WARN_AFTER_MS) AssistantRuntime.notifyBackupFailure(context);
         } finally {
             schedule(context);
         }

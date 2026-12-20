@@ -1,2 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<full-backup-content />
+<full-backup-content>
+    <!-- Evidence směn a výplat se nezálohuje do cloudu ani nepřenáší automaticky. -->
+    <exclude domain="file" path="auto-backup-snapshot.json" />
+    <exclude domain="file" path="auto-backup-snapshot.tmp" />
+    <exclude domain="root" path="app_webview" />
+    <exclude domain="sharedpref" path="auto-backup.xml" />
+    <exclude domain="sharedpref" path="shift-assistant.xml" />
+    <exclude domain="sharedpref" path="app-security.xml" />
+</full-backup-content>
