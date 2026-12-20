@@ -92,7 +92,7 @@ Cloudová záloha Androidu evidenci záměrně nepřenáší. První krok úvodn
 
 ## Kontrola podezřelých záznamů
 
-Menu → Přehledy → Kontrola měsíce nově upozorní na záznamy, které vypadají jako překlep nebo odporují běžným pravidlům. Doplňuje stávající kontrolu odpočinku (11 h denně, 35 h týdně, překryvy směn). U každého upozornění je tlačítko **Zobrazit**, které zavře dialog, přepne na kalendář a otevře příslušný den. Odkaz je i v dialogu Uzavřít měsíc a v Plánovači (Kontrola před uzavřením). Jde jen o upozornění, žádná kontrola nemění výplatu. Logika je v `plausibility.js`, hranice jsou pojmenované konstanty `LIMITS`.
+Menu → Přehledy → Kontrola měsíce nově upozorní na záznamy, které vypadají jako překlep nebo odporují běžným pravidlům. Doplňuje stávající kontrolu odpočinku (11 h denně, 35 h týdně, překryvy směn). U každého upozornění je tlačítko **Zobrazit**, které zavře dialog, přepne na kalendář a otevře příslušný den. Kontrolu najdete také v Menu → Kontrola měsíce. Odkaz je i v dialogu Uzavřít měsíc a v Plánovači (Kontrola před uzavřením). Jde jen o upozornění, žádná kontrola nemění výplatu. Logika je v `plausibility.js`, hranice jsou pojmenované konstanty `LIMITS`.
 
 - stejný záznam zadaný dvakrát (lékař je výjimka, návštěv může být víc),
 - směna delší než 12 placených hodin včetně přesčasu,

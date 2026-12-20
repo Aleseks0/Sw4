@@ -77,6 +77,19 @@ def check_checklist_link(page):
     assert page.locator("#dayShifts .day-shift").count() == 1
     page.locator("#closeDay").click()
 
+    # The same check is also reachable from Menu -> Kontrola mesice.
+    page.locator('[data-view="menu"]:visible').last.click()
+    page.locator("#menuPanel input[type=search]").fill("kontrola měsíce")
+    page.get_by_role("button", name="Kontrola měsíce").click()
+    assert "Kontrola měsíce" in page.locator("#assistantTitle").inner_text()
+    line = page.locator("#assistantContent li", has_text="13 h")
+    line.wait_for()
+    line.get_by_role("button", name="Zobrazit").click()
+    page.locator("#dayDialog").wait_for(state="visible")
+    assert not page.locator("#assistantDialog").is_visible()
+    assert "12. ledna" in page.locator("#dayTitle").inner_text()
+    page.locator("#closeDay").click()
+
 
 def check_restore_from_setup(page, tmp):
     """A fresh install offers to restore a backup before any profile is filled in."""

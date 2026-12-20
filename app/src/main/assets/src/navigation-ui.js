@@ -45,6 +45,7 @@ export function setupNavigation({
       'EVIDENCE A VOLNO',
       [
         ['Dovolená a další volno', 'Nárok na regeneraci, plán a čerpání', () => switchView('leave')],
+        ['Kontrola měsíce', 'Chybějící údaje a podezřelé záznamy', () => tool('check')],
         ['Náhradní volno', 'Propojení a termíny', () => tool('credit')],
         ['Limity přesčasů', 'Nařízené, dohodnuté a průměry', () => tool('overtime')],
         ['Žádosti a výměny směn', 'Připravit text ke sdílení', () => tool('request')],
