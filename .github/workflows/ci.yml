@@ -44,8 +44,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      # Maven Central a Google občas vrací 429 nebo krátké výpadky. Selhání se opakuje
-      # s rostoucí pauzou. Chyba v kódu selže při každém pokusu, takže se tím neschová.
+      # Maven Central a Google občas vrací 429 nebo krátké výpadky. Opakuje se jen při
+      # síťové chybě (viz .github/scripts/retry.sh); chyba v kódu selže hned.
       - name: Android SDK (platforma 35, build-tools 35.0.0)
         run: |
           source .github/scripts/retry.sh
