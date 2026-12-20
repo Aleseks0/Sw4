@@ -101,8 +101,11 @@ final class AutoBackup {
             }
             context.getContentResolver().takePersistableUriPermission(folder, grants);
             SharedPreferences preferences = prefs(context);
+            // Read the previous folder before the editor changes it. Copies recorded for another
+            // folder cannot be rotated here, so the list starts again for a different folder.
+            boolean sameFolder = folder.toString().equals(preferences.getString("folder", ""));
             SharedPreferences.Editor editor = preferences.edit().putString("folder", folder.toString());
-            if (!folder.toString().equals(preferences.getString("folder", ""))) editor.putString("copies", "[]");
+            if (!sameFolder) editor.putString("copies", "[]");
             String label = "Vybraná složka";
             try (Cursor rows = context.getContentResolver().query(treeRoot(folder),
                     new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {

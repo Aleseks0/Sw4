@@ -20,7 +20,7 @@ Na Windows:
 gradlew.bat :app:assembleDebug
 ```
 
-Výsledný soubor je `app/build/outputs/apk/debug/app-debug.apk`. V telefonu se zobrazí jako **Směny 1.0.123**. Má vlastní identifikátor `cz.smeny.vyvoj.test3`, lokální ladicí podpis a vlastní úložiště. Můžete ho instalovat souběžně s původní aplikací i s předchozí vývojovou verzí 1.0.113. Chcete-li ve vývojové kopii pracovat se stávajícími záznamy, použijte export a import zálohy v aplikaci.
+Výsledný soubor je `app/build/outputs/apk/debug/app-debug.apk`. V telefonu se zobrazí jako **Směny 1.0.124**. Má vlastní identifikátor `cz.smeny.vyvoj.test3`, lokální ladicí podpis a vlastní úložiště. Můžete ho instalovat souběžně s původní aplikací i s předchozí vývojovou verzí 1.0.113. Chcete-li ve vývojové kopii pracovat se stávajícími záznamy, použijte export a import zálohy v aplikaci.
 
 Pro distribuční sestavení spusťte `./gradlew :app:assembleRelease`. Výstup bude v `app/build/outputs/apk/release/`. Pro vydání nové aktualizace původní aplikace zvyšte `versionCode` v `app/build.gradle` a podepište APK původním distribučním klíčem. Tento klíč má k dispozici jeho držitel.
 
@@ -77,6 +77,7 @@ Při přípravě tohoto archivu prošla sestavení `assembleDebug` a `assembleRe
 
 ## Změny po verzi 1.0.124
 
+- WebView povolí jen navigaci na vlastní assety aplikace (a `blob:` URL z téže origin). Jiná adresa se nenačte, protože stránka má přístup k nativním mostům.
 - Cloudová záloha a přenos mezi zařízeními vynechávají podklad automatické zálohy, data WebView a nastavení zámku (`full_backup_rules.xml`, `data_extraction_rules.xml`).
 - Assety se nevydávají s hlavičkou `Access-Control-Allow-Origin: *`. CSP navíc obsahuje `frame-ancestors 'none'` a `form-action 'none'`.
 - `exportFileBase64` zvládne neplatná data bez pádu aplikace a oznámí neúspěch.
@@ -111,7 +112,7 @@ Logika výpočtů se testuje bez prohlížeče, jen v Node.js 20 nebo novější
 node --test tests/*.test.mjs
 ```
 
-`tests/calculations.test.mjs` pokrývá zaokrouhlování, svátky a měsíční fond, hodiny směn (ruční konec, samostatný přesčas, lékař), příplatky za víkend, noc a svátek, přechod noční směny přes konec měsíce a přes změnu času, výpočet hrubé a čisté mzdy (daň, pojištění, děti, invalidita, příspěvky), tarify, kontrolu odpočinku, automatické cykly a zůstatky volna. Očekávané hodnoty jsou odvozené ručně a vysvětlené v komentářích. Testy si samy nastaví časové pásmo `Europe/Prague`, takže vycházejí stejně na každém počítači. `payslip.test.mjs` ověřuje čtení výplatních pásek a `backup-crypto.test.mjs` šifrování záloh.
+`tests/calculations.test.mjs` pokrývá zaokrouhlování, svátky a měsíční fond, hodiny směn (ruční konec, samostatný přesčas, lékař), příplatky za víkend, noc a svátek, přechod noční směny přes konec měsíce a přes změnu času, výpočet hrubé a čisté mzdy (daň, pojištění, děti, invalidita, příspěvky), tarify, kontrolu odpočinku, automatické cykly a zůstatky volna. Očekávané hodnoty jsou odvozené ručně a vysvětlené v komentářích. Testy si samy nastaví časové pásmo `Europe/Prague`, takže vycházejí stejně na každém počítači. `payslip.test.mjs` ověřuje čtení výplatních pásek a `backup-crypto.test.mjs` šifrování záloh. `assets.test.mjs` hlídá, aby seznam souborů v `sw.js` obsahoval každý soubor aplikace i každý import (jinak by první spuštění bez internetu selhalo) a aby verze v README odpovídala `build.gradle`. `html-safety.test.mjs` selže, když někdo vloží do `innerHTML` nový interpolovaný výraz bez kontroly, a hlídá i `eval`, `document.write` a inline obsluhu událostí.
 
 ## Průběžná kontrola (CI)
 

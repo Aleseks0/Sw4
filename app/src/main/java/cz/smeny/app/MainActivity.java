@@ -96,6 +96,19 @@ public class MainActivity extends SecureActivity {
     }
 
     private final class AssetClient extends WebViewClient {
+        /**
+         * This WebView exposes native bridges, so only the bundled app may be loaded into it.
+         * Navigation anywhere else is cancelled; blob URLs created by the app itself are allowed.
+         */
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            if ("https".equals(uri.getScheme()) && ASSET_HOST.equals(uri.getHost())) return false;
+            if ("blob".equals(uri.getScheme())
+                    && String.valueOf(uri.getSchemeSpecificPart()).startsWith("//" + ASSET_HOST + "/")) return false;
+            return true;
+        }
+
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
