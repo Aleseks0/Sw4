@@ -4,6 +4,7 @@ import { localIso, SHIFT_TYPES } from './data.js?v=1.0.110';
 import { overtimeHours, nightMonthHours, round } from './model.js?v=1.0.110';
 import { restIntervals, checkRest } from './rest.js?v=1.0.110';
 import { shiftPeriods, calculatePeriod } from './periods.js?v=1.0.110';
+import { checkPlausibility } from './plausibility.js?v=1.0.110';
 export function entriesForPeriod(shifts, p) {
   return shifts.filter((s) => shiftPeriods(s).includes(p));
 }
@@ -40,6 +41,16 @@ export function monthChecklist(state, p) {
     weekStart: Number(state.settings.restWeekStart ?? 1),
   });
   if (rest.issues.length) items.push(`Upozornění na odpočinek: ${rest.issues.length}.`);
+  const suspicious = checkPlausibility(state.shifts, {
+    from: p + '-01',
+    to: localIso(end),
+    weekStart: Number(state.settings.restWeekStart ?? 1),
+  });
+  if (suspicious.length) {
+    items.push(`Podezřelé záznamy: ${suspicious.length}.`);
+    for (const issue of suspicious.slice(0, 5)) items.push(issue.message);
+    if (suspicious.length > 5) items.push(`… a dalších ${suspicious.length - 5}.`);
+  }
   return {
     items,
     calc,

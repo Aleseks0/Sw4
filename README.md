@@ -90,6 +90,19 @@ V Menu → Záloha a obnova přibyla volba **Exportovat šifrovaně**. Záloha s
 
 Cloudová záloha Androidu evidenci záměrně nepřenáší. První krok úvodního průvodce proto nabízí **Obnovit ze zálohy**: vybere se soubor .json (i šifrovaný) z Disku nebo ze složky automatických záloh, a po potvrzení se průvodce ukončí. Složku pro automatické zálohy je po přechodu nutné vybrat znovu.
 
+## Kontrola podezřelých záznamů
+
+Menu → Přehledy → Kontrola měsíce nově upozorní na záznamy, které vypadají jako překlep nebo odporují běžným pravidlům. Doplňuje stávající kontrolu odpočinku (11 h denně, 35 h týdně, překryvy směn). Jde jen o upozornění, žádná kontrola nemění výplatu. Logika je v `plausibility.js`, hranice jsou pojmenované konstanty `LIMITS`.
+
+- stejný záznam zadaný dvakrát (lékař je výjimka, návštěv může být víc),
+- směna delší než 12 placených hodin včetně přesčasu,
+- směna přes 6 hodin bez přestávky aspoň 30 minut (samostatný přesčas se přestávce vyhýbá záměrně),
+- dovolená a lékař uvnitř směny přesahují hodiny směny,
+- týden s více než 60 odpracovanými hodinami (náhrady za dovolenou a lékaře se nepočítají),
+- datum s rokem před 2000 nebo více než rok dopředu. Tato kontrola platí napříč měsíci, protože takový měsíc nikdo neotevře.
+
+Průměrných 48 hodin týdně se záměrně nekontroluje. Posuzuje se za delší období a krátké okno by upozorňovalo i na zcela běžné rozpisy.
+
 ## Jednotkové testy
 
 Logika výpočtů se testuje bez prohlížeče, jen v Node.js 20 nebo novějším:
