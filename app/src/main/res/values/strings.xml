@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Směny nové</string>
+    <string name="widget_heading">SMĚNY</string>
+    <string name="widget_open">Otevřete aplikaci Směny</string>
+    <string name="retry_unlock">Znovu odemknout</string>
+</resources>

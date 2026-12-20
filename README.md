@@ -1,1 +1,76 @@
-# Sw4
+# Směny pro Android
+
+Tento projekt vznikl obnovou z dodaného souboru `Smeny-1.0.110.apk` (Android 8.0 a novější). Webové rozhraní, jeho logika, grafika a česká data pro OCR pocházejí z prostředků v APK. Java kód pro Android byl rekonstruován z DEX. Manifest a prostředky Androidu byly převedeny do editovatelného XML. Projekt pro Gradle byl vytvořen při obnově.
+
+**Verze dodaného APK** je `1.0.110-full` (kód 86) s identifikátorem `cz.smeny.vyvoj`. Jeho SHA-256 je `d251f6ee331fafa2663ddd682d4e329744ff3eb16b7169ca22cc8976474bc7ed`.
+
+## Sestavení
+
+Nainstalujte JDK 17 a v Android SDK Manageru vyberte Android SDK Platform 35 a Android SDK Build-Tools 35.0.0. V Android Studiu otevřete adresář s tímto souborem. Při sestavení z terminálu nastavte proměnnou `ANDROID_HOME` na cestu k Android SDK. První sestavení stahuje Gradle a sestavovací nástroje.
+
+Na Linuxu a macOS:
+
+```sh
+./gradlew :app:assembleDebug
+```
+
+Na Windows:
+
+```bat
+gradlew.bat :app:assembleDebug
+```
+
+Výsledný soubor je `app/build/outputs/apk/debug/app-debug.apk`. V telefonu se zobrazí jako **Směny 1.0.123**. Má vlastní identifikátor `cz.smeny.vyvoj.test3`, lokální ladicí podpis a vlastní úložiště. Můžete ho instalovat souběžně s původní aplikací i s předchozí vývojovou verzí 1.0.113. Chcete-li ve vývojové kopii pracovat se stávajícími záznamy, použijte export a import zálohy v aplikaci.
+
+Pro distribuční sestavení spusťte `./gradlew :app:assembleRelease`. Výstup bude v `app/build/outputs/apk/release/`. Pro vydání nové aktualizace původní aplikace zvyšte `versionCode` v `app/build.gradle` a podepište APK původním distribučním klíčem. Tento klíč má k dispozici jeho držitel.
+
+## Soubory
+
+- `app/src/main/assets/index.html` a `src/` v témže adresáři obsahují webové rozhraní a logiku evidence směn.
+- `app/src/main/java/cz/smeny/app/` obsahuje Android WebView, ověřování uživatele, soubory, připomínky, widget a zálohy.
+- `app/src/main/res/` a `app/src/main/AndroidManifest.xml` definují vzhled a komponenty systému Android.
+- `app/src/main/assets/THIRD_PARTY_NOTICES.md` a `app/src/main/assets/src/vendor/ocr/` obsahují informace o dodaných knihovnách a licencích.
+
+Webové rozhraní lze otevřít také na počítači. Z kořene projektu spusťte následující příkaz a otevřete `http://127.0.0.1:8080/`. Nativní funkce jako systémové widgety a biometrické ověření vyžadují Android.
+
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory app/src/main/assets
+```
+
+## Změny a kontroly
+
+Ve verzi 1.0.123 můžete nastavit roční nárok na regeneraci také v části Pracovní režim a dovolená.
+
+Ve verzi 1.0.122 mají soboty modré číslo, neděle růžové a české svátky zlatou hvězdičku. Název svátku najdete v kartě dne.
+
+Ve verzi 1.0.121 lze v Menu → Volno a dostupnost → Dovolená a další volno uložit roční nárok na regeneraci v celých směnách zvlášť pro každý rok.
+
+Ve verzi 1.0.120 se nad kalendářem i seznamem zobrazuje plnění fondu vybraného měsíce, rozdíl proti fondu a evidovaný přesčas.
+
+Ve verzi 1.0.119 otevřete den se směnou a zvolte Přidat → Přesčas → Před směnou. Začátek se dopočítá podle počtu hodin. Přesčas je samostatný záznam bez automatické přestávky. Vlastní přestávku lze nastavit v dalších možnostech.
+
+Ve verzi 1.0.118 je přesčas označen oranžově. D 8 a +3 znamená osm hodin směny a tři hodiny přesčasu. ŘD označuje dovolenou, NV náhradní volno a PVL lékaře. Potvrdit lze ukončenou směnu v otevřeném měsíci.
+
+Ve verzi 1.0.117 se po výběru dne zobrazí karta směny. Opětovné klepnutí otevře podrobnosti. Ve Výplatě klepněte na měsíc pro odměny, průměry a výpočet.
+
+Ve verzi 1.0.115 najdete měsíční odměny a průměry v detailu výpočtu. Celý seznam měsíců lze sbalit. Menu obsahuje vyhledávání a skupiny funkcí.
+
+Ve verzi 1.0.114 je položka **Lékař během směny** také v nabídce **Přidat do plánu**. Obě vstupní místa používají stejný formulář a pravidla pro počet hodin.
+ 
+Ve verzi 1.0.113 lze z nabídky dne upravit počet hodin u lékaře přímo v denní nebo noční směně.
+ 
+Verze 1.0.112 používá novou ikonu se zeleným kalendářem.
+
+Ve verzi 1.0.111 otevře výběr dne v kalendáři nabídku s akcí **Přidat lékaře**. Formulář má předvyplněné datum a typ „PVL · Lékař (placené volno)“.
+
+V obnoveném zdroji je opravena příprava souborů pro první spuštění webové verze offline, úklid mezipaměti se týká pouze Směn a volba vymazání dat odstraňuje také historii. Java část má pojmenované třídy pro systémové funkce a sdílí obsluhu souborů mezi poskytovateli příloh a žádostí.
+
+Regresní kontrolu webové části spusťte z kořene projektu v prostředí Pythonu s balíčkem Playwright a prohlížečem Chromium:
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python tests/web_regressions.py
+```
+
+Při přípravě tohoto archivu prošla sestavení `assembleDebug` a `assembleRelease` a uvedená webová regresní kontrola. Android Lint dokončil `lintDebug` s nulou chyb. Zaznamenal dvě upozornění – zapnutý JavaScript ve WebView, na kterém běží rozhraní aplikace, a možné dvojí vykreslování pozadí v rozvržení widgetu. V rekonstruované části je zachováno všech 19 metod, kterými webové rozhraní komunikuje s Androidem.
