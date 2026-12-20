@@ -90,6 +90,16 @@ V Menu → Záloha a obnova přibyla volba **Exportovat šifrovaně**. Záloha s
 
 Cloudová záloha Androidu evidenci záměrně nepřenáší. První krok úvodního průvodce proto nabízí **Obnovit ze zálohy**: vybere se soubor .json (i šifrovaný) z Disku nebo ze složky automatických záloh, a po potvrzení se průvodce ukončí. Složku pro automatické zálohy je po přechodu nutné vybrat znovu.
 
+## Jednotkové testy
+
+Logika výpočtů se testuje bez prohlížeče, jen v Node.js 20 nebo novějším:
+
+```sh
+node --test tests/*.test.mjs
+```
+
+`tests/calculations.test.mjs` pokrývá zaokrouhlování, svátky a měsíční fond, hodiny směn (ruční konec, samostatný přesčas, lékař), příplatky za víkend, noc a svátek, přechod noční směny přes konec měsíce a přes změnu času, výpočet hrubé a čisté mzdy (daň, pojištění, děti, invalidita, příspěvky), tarify, kontrolu odpočinku, automatické cykly a zůstatky volna. Očekávané hodnoty jsou odvozené ručně a vysvětlené v komentářích. Testy si samy nastaví časové pásmo `Europe/Prague`, takže vycházejí stejně na každém počítači. `payslip.test.mjs` ověřuje čtení výplatních pásek a `backup-crypto.test.mjs` šifrování záloh.
+
 ## Průběžná kontrola (CI)
 
-Workflow `.github/workflows/ci.yml` při každém pushi a pull requestu spustí `tests/payslip.mjs`, webový regresní test v Chromiu, `assembleDebug` a `lintDebug` (APK a report lintu se uloží jako artefakty). U pull requestu navíc kontroluje, že změna assetů zvýšila verzi cache v `sw.js`.
+Workflow `.github/workflows/ci.yml` při každém pushi a pull requestu spustí jednotkové testy (`node --test tests/*.test.mjs`), webový regresní test v Chromiu, `assembleDebug` a `lintDebug` (APK a report lintu se uloží jako artefakty). U pull requestu navíc kontroluje, že změna assetů zvýšila verzi cache v `sw.js`.
