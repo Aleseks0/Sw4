@@ -12,6 +12,8 @@ Hra v prohlížeči na motivy románu Karla Čapka. Žádná instalace, běží 
 
 **Uhlí:** postavíte-li silo, harvestr sám těží na ložiscích a vozí peníze. Vzdálenější ložiska jsou bohatší.
 
+**Jednotky:** vojáci, plamenometčíci, tanky, houfnice, čluny, vzducholodě a harvestr. **Skupiny** jako v C&C: Ctrl + číslo uloží, číslo vybere, dvojí stisk na ně skočí.
+
 **Novinky:** tank (kasárny + továrna), hlubinná puma (loděnice), obří mloci od 5. vlny, zvuky a hudba.
 
 **Ovládání:** stavbu vyberete v bočním panelu a umístíte klepnutím. Jednotky vyberete klepnutím nebo rámečkem a klepnutím na cíl je pošlete. Šipky, kolečko a tažení pravým tlačítkem (nebo dva prsty) hýbou kamerou, mezerník je pauza.
