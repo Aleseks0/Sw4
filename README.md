@@ -6,7 +6,9 @@ Hra v prohlížeči na motivy románu Karla Čapka. Žádná instalace, běží 
 - `index.html` – strategie v reálném čase (izometrický pohled)
 - `tahova.html` – původní tahová verze
 
-**Cíl (reálný čas):** torpédovými čluny zničit všechna čtyři hnízda mloků a neztratit Prahu.
+**Cíl volné bitvy:** torpédovými čluny zničit všechna čtyři hnízda mloků a neztratit Prahu.
+
+**Kampaň:** čtyři mise (perly, Salamander Syndicate, válka, Chief Salamander). Zbraně prodané mlokům se přenášejí do dalších misí, postup se ukládá v prohlížeči. K dispozici je i volná bitva.
 
 **Novinky:** tank (kasárny + továrna), hlubinná puma (loděnice), obří mloci od 5. vlny, zvuky a hudba.
 
