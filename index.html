@@ -1014,6 +1014,7 @@ function project(x, y, h = 0) { // herní bod -> pixely na plátně
 }
 function world(p) { // pixely -> herní bod na zemi
   ray.setFromCamera({ x: p.x / cv.clientWidth * 2 - 1, y: 1 - p.y / cv.clientHeight * 2 }, camera);
+  ray.ray.origin.addScaledVector(DIR, 1000); // u velkého záběru by paprsek jinak začínal pod zemí
   const q = ray.ray.intersectPlane(plane, v3);
   return { x: q.x, y: q.z };
 }
