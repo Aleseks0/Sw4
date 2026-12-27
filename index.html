@@ -67,6 +67,8 @@
 <dialog id="dlg"><div id="dlgBody"></div><button id="dlgOk">Hrát</button></dialog>
 
 <script src="vendor/three.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script src="vendor/assets.js"></script>
 <script id="logic">
 // ---------- herní logika (bez DOM) ----------
 const W = 36, H = 22, PEACE = 90, NEST_HP = 3500;
@@ -353,19 +355,6 @@ function part(parent, shape, color, x, y, z, sx, sy, sz, extra) {
 const box = (p, c, x, y, z, w, h, d, e) => part(p, "box", c, x, y + h / 2, z, w, h, d, e);
 const LIT = { emissive: "#ffcf60", emissiveIntensity: .75 };
 
-function roof(parent, color, x, y, z, w, h, d) { // sedlová střecha
-  const s = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, h)]);
-  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-w / 2, 0, 0), mat(color));
-  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m);
-}
-function windows(g, x, y, z, w, d, n) {
-  for (let k = 0; k < n; k++) {
-    const u = -.5 + (k + .5) / n;
-    box(g, "#ffe9a8", x + u * w, y, z + d / 2, w / n * .42, .09, .012, LIT);
-    box(g, "#ffe9a8", x + w / 2, y, z + u * d, .012, .09, d / n * .42, LIT);
-  }
-}
-
 // ----- modely (střed dlaždice v počátku) -----
 // vzpěra mezi dvěma body (lana, mříže, zábradlí, hlavně)
 function strut(p, color, a, b, t, shape = "box") {
@@ -392,14 +381,6 @@ function windowRow(g, x, y, z, w, d, nx, nz, h = .1) {
   for (let k = 0; k < nx; k++) win(g, x - w / 2 + (k + .5) * w / nx, y, z + d / 2, Math.min(.075, w / nx * .6), h);
   for (let k = 0; k < nz; k++) win(g, x + w / 2, y, z - d / 2 + (k + .5) * d / nz, Math.min(.075, d / nz * .6), h, "x");
 }
-// sedlová střecha s taškami, hřebenem a římsou
-function tiledRoof(g, color, dark, x, y, z, w, h, d) {
-  roof(g, color, x, y, z, w, h, d);
-  for (let k = 1; k < 5; k++) for (const s of [-1, 1]) box(g, dark, x, y + h * k / 5 - .006, z + s * (d / 2) * (1 - k / 5), w + .012, .012, .022);
-  box(g, dark, x, y + h - .012, z, w + .04, .03, .045);
-  for (const s of [-1, 1]) box(g, "#d8ccb0", x, y - .012, z + s * d / 2, w + .02, .022, .03);
-}
-const chimney = (g, x, y, z) => { box(g, "#8a4a36", x, y, z, .07, .16, .07); box(g, "#3c322c", x, y + .16, z, .09, .025, .09); };
 const crate = (g, x, z, s = .1, y = .05) => {
   box(g, "#a57c48", x, y, z, s, s, s);
   for (const k of [0, 1]) box(g, "#6e4f2a", x, y + k * (s - .012), z, s + .008, .012, s + .008);
@@ -422,157 +403,64 @@ function flagPole(g, color, x, y, z, h) {
   box(f, color, .11, 0, 0, .2, .075, .012); box(f, "#f2eee0", .11, .075, 0, .2, .04, .012);
 }
 
-function makeBuilding(type) {
-  const g = new THREE.Group();
-  if (type !== "hraz") {
-    box(g, "#6f6b62", 0, 0, 0, .98, .035, .98);
-    box(g, "#858176", 0, .035, 0, .9, .012, .9);
-    for (const k of [-.3, 0, .3]) { box(g, "#5f5b53", k, .045, 0, .008, .004, .9); box(g, "#5f5b53", 0, .045, k, .9, .004, .008); }
+// ----- hotové modely (vendor/assets.js) -----
+const ASSET = {};
+function loadAssets() {
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier(u => ASSETS.textures[u] || u);
+  const loader = new THREE.GLTFLoader(manager);
+  const textured = new Promise(done => manager.onLoad = done);
+  for (const [key, [pack, b64]] of Object.entries(ASSETS.models)) {
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    manager.itemStart(key);
+    loader.parse(bytes.buffer, pack + "/", gltf => {
+      gltf.scene.traverse(m => {
+        if (!m.isMesh) return;
+        m.castShadow = m.receiveShadow = true; m.material.metalness = 0; m.material.roughness = .85;
+        if (key.startsWith("tree")) m.material.color.set("#d9c47a"); // tlumí tyrkysový nádech
+      });
+      ASSET[key] = gltf.scene; manager.itemEnd(key);
+    });
   }
-  if (type === "praha") {
-    // chrám
-    box(g, "#c9b68c", 0, .05, .12, .84, .06, .46);
-    box(g, "#eadbb4", 0, .11, .12, .78, .3, .4);
-    for (let k = 0; k < 6; k++) { const x = -.39 + k * .156; box(g, "#d3c096", x, .05, .33, .035, .3, .05); part(g, "pyr", "#8c2b1f", x, .375, .33, .055, .05, .065); }
-    windowRow(g, 0, .2, .12, .78, .4, 5, 3, .14);
-    tiledRoof(g, "#b0432e", "#7d2a1c", 0, .41, .12, .82, .27, .46);
-    for (const x of [-.18, .16]) { box(g, "#eadbb4", x, .48, .28, .09, .08, .09); roof(g, "#8c2b1f", x, .56, .28, .11, .07, .11); win(g, x, .495, .325, .045, .055); }
-    chimney(g, .3, .53, .04);
-    // portál
-    box(g, "#c9b68c", .0, .05, .335, .17, .24, .025); box(g, "#3a2414", 0, .05, .35, .11, .18, .012);
-    part(g, "cyl", "#3a2414", 0, .23, .35, .11, .012, .11).rotation.x = Math.PI / 2;
-    for (let k = 0; k < 3; k++) box(g, "#bdb4a0", 0, .045 - k * .012, .39 + k * .03, .2 + k * .04, .022, .03);
-    // věže
-    for (const x of [-.29, .29]) {
-      box(g, "#d9c89e", x, .05, -.2, .24, .72, .24);
-      for (const y of [.3, .55, .76]) box(g, "#bfab80", x, y, -.2, .265, .025, .265);
-      windowRow(g, x, .37, -.2, .24, .24, 1, 1, .12);
-      windowRow(g, x, .6, -.2, .24, .24, 2, 2, .11);
-      box(g, "#cdbb91", x, .785, -.2, .22, .09, .22);
-      part(g, "pyr", "#8c2b1f", x, 1.11, -.2, .29, .48, .29);
-      for (const dx of [-.1, .1]) for (const dz of [-.1, .1]) {
-        part(g, "cyl", "#d9c89e", x + dx, .9, -.2 + dz, .055, .1, .055);
-        part(g, "cone", "#5e1d14", x + dx, 1.01, -.2 + dz, .075, .14, .075);
-      }
-      strut(g, "#e8c545", [x, 1.33, -.2], [x, 1.47, -.2], .012, "cyl");
-      part(g, "ball", "#ffd94a", x, 1.37, -.2, .055, .055, .055, LIT);
-      // ciferník
-      part(g, "cyl", "#f4efdc", x, .72, -.07, .1, .012, .1).rotation.x = Math.PI / 2;
-      strut(g, "#222222", [x, .72, -.06], [x, .755, -.06], .009); strut(g, "#222222", [x, .72, -.06], [x + .025, .72, -.06], .009);
-    }
-    box(g, "#d9c89e", 0, .41, -.2, .34, .14, .08); tiledRoof(g, "#b0432e", "#7d2a1c", 0, .55, -.2, .34, .1, .14);
-    flagPole(g, "#d8281c", 0, .6, -.2, .62);
-    for (const x of [-.43, .43]) { strut(g, "#2c2c2c", [x, .05, .43], [x, .24, .43], .016, "cyl"); part(g, "ball", "#ffe29a", x, .26, .43, .045, .045, .045, LIT); }
-  } else if (type === "tovarna") {
-    box(g, "#7c4430", 0, .045, .08, .84, .05, .66);
-    box(g, "#a9623f", 0, .09, .08, .8, .28, .62);
-    for (let k = 0; k <= 4; k++) box(g, "#874a32", -.4 + k * .2, .09, .39, .03, .29, .025);
-    for (let k = 0; k <= 3; k++) box(g, "#874a32", .4, .09, -.23 + k * .207, .025, .29, .03);
-    windowRow(g, 0, .18, .08, .8, .62, 4, 3, .12);
-    box(g, "#d8ccb0", 0, .37, .08, .84, .025, .66);
-    for (let k = 0; k < 3; k++) { // pilová střecha se světlíky
-      const x = -.27 + k * .27;
-      box(g, "#7a828c", x, .395, .08, .25, .025, .62);
-      const r = box(g, "#8d96a0", x - .012, .43, .08, .27, .022, .62); r.rotation.z = .42;
-      box(g, "#bfe6ff", x + .112, .41, .08, .014, .1, .58, { emissive: "#4a7a96", emissiveIntensity: .6 });
-      for (let j = -2; j <= 2; j++) box(g, "#4a4f55", x + .122, .41, .08 + j * .13, .01, .1, .012);
-    }
-    for (const [x, h] of [[-.28, .98], [.02, .8]]) {
-      part(g, "cyl", "#8a4e3a", x, .045 + h * .3, -.33, .16, h * .6, .16);
-      part(g, "cyl", "#94543e", x, .045 + h * .78, -.33, .13, h * .4, .13);
-      for (const y of [.6, .84]) part(g, "cyl", "#e0d8c6", x, h * y, -.33, .15, .035, .15);
-      part(g, "cyl", "#2a2420", x, h + .05, -.33, .15, .04, .15);
-    }
-    // vodojem a potrubí
-    for (const dx of [-.07, .07]) for (const dz of [-.07, .07]) strut(g, "#4a4a4a", [.31 + dx, .045, -.33 + dz], [.31 + dx, .5, -.33 + dz], .016);
-    strut(g, "#4a4a4a", [.24, .1, -.26], [.38, .42, -.26], .012); strut(g, "#4a4a4a", [.38, .1, -.26], [.24, .42, -.26], .012);
-    part(g, "cyl", "#9aa1a8", .31, .6, -.33, .2, .2, .2); part(g, "cone", "#6d747c", .31, .74, -.33, .23, .09, .23);
-    strut(g, "#b0763a", [-.28, .28, -.29], [-.28, .28, -.2], .045, "cyl"); strut(g, "#b0763a", [-.28, .45, -.25], [.31, .45, -.25], .03, "cyl");
-    box(g, "#3a2a1c", -.1, .09, .395, .13, .17, .012); box(g, "#d4a521", -.1, .265, .4, .17, .025, .05);
-    for (const [x, z, s] of [[.28, .44, .09], [.38, .43, .08], [-.38, .44, .085]]) crate(g, x, z, s);
-    barrel(g, .15, .45, "#3f5f7a"); barrel(g, .08, .46, "#7a3a30");
-    group(g, "smoke", -.28, 1.05, -.33);
-  } else if (type === "kasarna") {
-    box(g, "#4f5a34", 0, .045, -.04, .7, .05, .54);
-    box(g, "#75874e", 0, .09, -.04, .66, .25, .5);
-    for (let k = 1; k < 4; k++) box(g, "#66773f", 0, .09 + k * .062, -.04, .668, .008, .508);
-    windowRow(g, 0, .16, -.04, .66, .5, 4, 3);
-    tiledRoof(g, "#56653a", "#3c4826", 0, .34, -.04, .72, .26, .58);
-    for (const x of [-.18, .18]) { box(g, "#75874e", x, .4, .15, .1, .09, .1); roof(g, "#3c4826", x, .49, .15, .12, .07, .12); win(g, x, .415, .2, .05, .06); }
-    chimney(g, -.24, .5, -.1);
-    // přístřešek nade dveřmi
-    box(g, "#2c2a20", 0, .09, .215, .12, .18, .012); box(g, "#3c4826", 0, .3, .26, .24, .025, .12);
-    for (const x of [-.1, .1]) strut(g, "#8a6a44", [x, .045, .31], [x, .3, .31], .018);
-    // strážní věž
-    for (const dx of [-.06, .06]) for (const dz of [-.06, .06]) strut(g, "#8a6a44", [-.38 + dx * 1.3, .045, -.36 + dz * 1.3], [-.38 + dx, .62, -.36 + dz], .022);
-    strut(g, "#6e5232", [-.45, .12, -.29], [-.32, .52, -.29], .012); strut(g, "#6e5232", [-.31, .12, -.29], [-.44, .52, -.29], .012);
-    box(g, "#a5845a", -.38, .6, -.36, .2, .03, .2);
-    for (const dx of [-.09, .09]) for (const dz of [-.09, .09]) box(g, "#6e5232", -.38 + dx, .63, -.36 + dz, .018, .16, .018);
-    for (const dz of [-.09, .09]) { box(g, "#8a6a44", -.38, .7, -.36 + dz, .2, .016, .014); box(g, "#8a6a44", -.38 + dz, .7, -.36, .014, .016, .2); }
-    part(g, "pyr", "#3c4826", -.38, .85, -.36, .27, .13, .27);
-    part(g, "ball", "#fff3b0", -.29, .7, -.36, .05, .05, .05, LIT);
-    sandbags(g, 0, .02, .43, .55, 1.22, 5, .085); sandbags(g, 0, .02, .43, .6, 1.17, 4, .15);
-    sandbags(g, 0, .02, .43, 1.92, 2.6, 5, .085);
-    for (const [x, z] of [[.42, -.1], [.42, -.22]]) crate(g, x, z, .09);
-    barrel(g, .42, .05, "#4a5a34");
-    for (let k = 0; k < 7; k++) box(g, "#7a5c38", -.45 + k * .07, .045, .46, .018, .09, .018);
-    box(g, "#7a5c38", -.24, .11, .46, .44, .014, .012);
-    flagPole(g, "#2f6fb0", .4, .045, .4, .78);
-  } else if (type === "lodenice") {
-    box(g, "#93704a", -.15, .045, -.02, .5, .3, .76);
-    for (let k = 1; k < 9; k++) box(g, "#7a5a38", -.15 - .25 + k * .056, .045, .362, .008, .3, .008);
-    windowRow(g, -.15, .16, -.02, .5, .76, 3, 4);
-    tiledRoof(g, "#52616e", "#38444e", -.15, .345, -.02, .54, .2, .82);
-    box(g, "#3a2a1c", -.15, .045, .364, .16, .2, .012); strut(g, "#6e4f2a", [-.23, .05, .375], [-.07, .24, .375], .012); strut(g, "#6e4f2a", [-.07, .05, .375], [-.23, .24, .375], .012);
-    chimney(g, -.28, .46, -.2);
-    // moly a skluz
-    for (let k = 0; k < 6; k++) box(g, k % 2 ? "#a9875c" : "#99784e", .3, .045, -.34 + k * .12, .36, .035, .105);
-    for (const z of [-.4, -.1, .2, .36]) { part(g, "cyl", "#5a4126", .47, .08, z, .045, .13, .045); part(g, "cyl", "#2c2c2c", .47, .15, z, .052, .015, .052); }
-    // rozestavěný člun
-    for (let k = 0; k < 5; k++) { const x = .2 + k * .06, s = .07 - Math.abs(k - 2) * .012; strut(g, "#c9a26a", [x, .15, -.2 - s], [x, .08, -.2], .016); strut(g, "#c9a26a", [x, .08, -.2], [x, .15, -.2 + s], .016); }
-    strut(g, "#7a5a38", [.17, .085, -.2], [.47, .085, -.2], .022);
-    // příhradový jeřáb
-    for (const dx of [-.035, .035]) for (const dz of [-.035, .035]) strut(g, "#d4a521", [.34 + dx, .045, .2 + dz], [.34 + dx, .92, .2 + dz], .014);
-    for (let k = 0; k < 6; k++) { const y = .08 + k * .14; strut(g, "#b98e18", [.305, y, .235], [.375, y + .14, .235], .009); strut(g, "#b98e18", [.375, y, .235], [.375, y + .14, .165], .009); }
-    box(g, "#6a6f75", .34, .92, .2, .11, .09, .11); win(g, .34, .935, .255, .05, .05);
-    for (const y of [1.0, 1.07]) strut(g, "#d4a521", [.52, y, .2], [-.04, 1.0, .2], .018);
-    for (let k = 0; k < 6; k++) strut(g, "#b98e18", [.3 - k * .065, 1.0, .2], [.27 - k * .065, 1.04, .2], .008);
-    box(g, "#555555", .48, .93, .2, .09, .07, .09);
-    strut(g, "#222222", [.02, 1.0, .2], [.02, .55, .2], .006); box(g, "#8a6a44", .02, .47, .2, .12, .08, .09); strut(g, "#222222", [.02, .58, .2], [.08, .55, .2], .006);
-    barrel(g, .18, .42, "#7a3a30"); barrel(g, .1, .44); crate(g, -.42, .43, .08); crate(g, .35, .44, .075, .08);
-    part(g, "cyl", "#d94a30", -.01, .2, .375, .1, .02, .1).rotation.x = Math.PI / 2;
-    part(g, "cyl", "#93704a", -.01, .2, .388, .05, .006, .05).rotation.x = Math.PI / 2;
-  } else if (type === "delo") {
-    part(g, "cyl", "#8e897c", 0, .09, 0, .72, .11, .72);
-    part(g, "cyl", "#a7a296", 0, .165, 0, .58, .05, .58);
-    for (let k = 0; k < 12; k++) part(g, "ball", "#55524a", Math.cos(k * .524) * .33, .148, Math.sin(k * .524) * .33, .03, .03, .03);
-    for (let k = 0; k < 2; k++) sandbags(g, 0, 0, .43 - k * .012, .7 + k * .1, 5.6 - k * .1, 17 - k, .08 + k * .068);
-    for (const [x, z] of [[.37, .34], [.28, .41]]) crate(g, x, z, .09);
-    for (let k = 0; k < 4; k++) strut(g, "#d4a521", [-.36 + k * .04, .05, .36], [-.36 + k * .04, .15, .36], .024, "cyl");
-    const t = group(g, "turret", 0, .2, 0);
-    part(t, "cyl", "#4b5636", 0, .035, 0, .44, .07, .44);
-    part(t, "ball", "#63723f", -.02, .09, 0, .42, .3, .4);
-    box(t, "#56643a", .13, .03, 0, .1, .18, .34);
-    for (const z of [-.14, .14]) for (const y of [.06, .17]) part(t, "ball", "#2f3522", .185, y, z, .025, .025, .025);
-    for (const z of [-.075, .075]) {
-      strut(t, "#3a3e44", [.15, .11, z], [.34, .12, z], .07, "cyl");
-      strut(t, "#2b2e33", [.3, .118, z], [.62, .14, z], .043, "cyl");
-      strut(t, "#17191c", [.57, .136, z], [.66, .143, z], .062, "cyl");
-    }
-    part(t, "cyl", "#414b2e", -.08, .24, .06, .13, .03, .13); part(t, "cyl", "#2f3522", -.08, .262, .06, .08, .02, .08);
-    strut(t, "#222222", [-.17, .18, -.12], [-.2, .52, -.14], .007); box(t, "#c8281c", -.175, .47, -.139, .05, .03, .006);
-    box(t, "#4b5636", -.22, .03, 0, .1, .1, .18);
+  return textured;
+}
+// kopie modelu zmenšená na danou šířku, postavená doprostřed na zem
+function prop(key, width, turn = 0) {
+  const g = new THREE.Group(), m = ASSET[key].clone(true);
+  const b = new THREE.Box3().setFromObject(m), size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  const k = width / Math.max(size.x, size.z);
+  m.position.set(m.position.x - c.x, m.position.y - b.min.y, m.position.z - c.z);
+  const inner = new THREE.Group(); inner.add(m); inner.scale.setScalar(k); inner.rotation.y = turn; g.add(inner);
+  return g;
+}
+function buildingModel(type) {
+  const g = new THREE.Group();
+  const add = (o, x = 0, y = 0, z = 0) => { o.position.set(x, y, z); g.add(o); return o; };
+  if (type !== "hraz") add(compact((() => { const b = new THREE.Group(); box(b, "#77705f", 0, 0, 0, .98, .035, .98); return b; })()));
+  if (type === "praha") add(prop("castle", 1.25));
+  else if (type === "tovarna") add(prop("factory", 1.15), 0, .03);
+  else if (type === "kasarna") {
+    add(prop("barracks", 1.1), 0, .03, -.06);
+    const extra = new THREE.Group();
+    sandbags(extra, 0, 0, .45, .6, 2.5, 10, .085); flagPole(extra, "#2f6fb0", .4, .035, .38, .7);
+    for (const [x, z] of [[-.4, .36], [-.3, .42]]) crate(extra, x, z, .09);
+    add(compact(extra));
+  } else if (type === "lodenice") add(prop("shipyard", 1.25), 0, .02);
+  else if (type === "delo") {
+    add(prop("towerbase", .8), 0, .03);
+    const top = new THREE.Box3().setFromObject(g).max.y;
+    const turret = new THREE.Group(); turret.name = "turret";
+    turret.add(prop("cannon", .85, -Math.PI / 2));
+    add(turret, 0, top - .02);
+    const ring = new THREE.Group(); sandbags(ring, 0, 0, .46, 0, 5.9, 18, .085); add(compact(ring));
+    g.userData.turret = turret;
   } else if (type === "hraz") {
     for (let side = 0; side < 4; side++) {
-      const s = group(g, ""); s.rotation.y = side * Math.PI / 2;
-      for (let row = 0; row < 3; row++) for (let k = 0; k < 5; k++) {
-        const x = -.39 + k * .19 + (row % 2) * .045;
-        box(s, ["#a9a69c", "#98958b", "#b7b4a9"][(k + row * 2 + side) % 3], x, row * .068, .43 - row * .008, .18, .062, .13 - row * .012);
-      }
-      for (const x of [-.3, 0, .3]) box(s, "#c2bfb4", x, .205, .415, .09, .055, .1);
-      strut(s, "#5a4126", [-.46, 0, .49], [-.46, .3, .49], .03, "cyl");
+      const a = side * Math.PI / 2;
+      add(prop("wall", .98, a), Math.sin(a) * .42, 0, Math.cos(a) * .42).scale.set(1, .6, 1);
     }
   }
+  if (type === "tovarna") { const smoke = new THREE.Group(); smoke.position.set(.05, 1.1, 0); g.add(smoke); g.userData.smoke = smoke.position; }
   return g;
 }
 
@@ -763,7 +651,6 @@ function instance(key, make) {
   };
   return g;
 }
-const buildingModel = type => instance(type, () => makeBuilding(type));
 const soldierModel = () => instance("vojak", makeSoldier);
 const boatModel = () => instance("clun", makeBoat);
 const newtModel = warrior => instance("mlok" + warrior, () => makeNewt(warrior));
@@ -824,11 +711,12 @@ function detailTexture() {
 }
 const groundMat = new THREE.MeshStandardMaterial({ map: detailTexture(), vertexColors: true, roughness: .95 });
 const ground = new THREE.Mesh(new THREE.BufferGeometry(), groundMat);
-ground.receiveShadow = true; ground.castShadow = true;
+groundMat.side = THREE.DoubleSide;
+ground.receiveShadow = true; ground.castShadow = false;
 scene.add(ground);
 
-const decorGroup = new THREE.Group(), roadGroup = new THREE.Group();
-scene.add(decorGroup, roadGroup);
+const decorGroup = new THREE.Group(), roadGroup = new THREE.Group(), propGroup = new THREE.Group();
+scene.add(decorGroup, roadGroup, propGroup);
 
 const coastSand = (x, y) => inside(x, y) && isCoast(S, idx(x, y));
 function cornerColor(cx, cy) { // barva rohu = směs okolních polí (plynulé přechody)
@@ -839,8 +727,18 @@ function cornerColor(cx, cy) { // barva rohu = směs okolních polí (plynulé p
   }
   return land ? sand / land : 1;
 }
-const GRASS = new THREE.Color("#5f8a34"), GRASS2 = new THREE.Color("#7f9a3e"), SAND = new THREE.Color("#d9bd7a"), CLIFF = new THREE.Color("#8a6238"), CLIFF2 = new THREE.Color("#4a3018"), MUD = new THREE.Color("#2e6b78");
+const GRASS = new THREE.Color("#4f7032"), GRASS2 = new THREE.Color("#6f7f38"), SAND = new THREE.Color("#b9a06a"), CLIFF = new THREE.Color("#8a6238"), CLIFF2 = new THREE.Color("#4a3018"), MUD = new THREE.Color("#2e6b78");
 
+// rohy na pobřeží se náhodně posunou, aby břeh nebyl zubatý podle mřížky
+function corner(x, y) {
+  let land = 0;
+  for (const [a, b] of [[x - 1, y - 1], [x, y - 1], [x - 1, y], [x, y]]) if (inside(a, b) && S.tiles[idx(a, b)].land) land++;
+  if (land === 0 || land === 4) return [x, y];
+  const n = y * (W + 1) + x, pull = land === 1 ? .26 : land === 3 ? -.14 : 0;
+  const dx = inside(x, y) && S.tiles[idx(x, y)].land || inside(x, y - 1) && S.tiles[idx(x, y - 1)].land ? 1 : -1;
+  const dy = inside(x, y) && S.tiles[idx(x, y)].land || inside(x - 1, y) && S.tiles[idx(x - 1, y)].land ? 1 : -1;
+  return [x + (noise(n) - .5) * .42 + dx * pull, y + (noise(n + .5) - .5) * .42 + dy * pull];
+}
 function buildGround() {
   const pos = [], col = [], uv = [], nor = [];
   const push = (p, c, n, u, v) => { pos.push(...p); col.push(c.r, c.g, c.b); nor.push(...n); uv.push(u, v); };
@@ -855,11 +753,11 @@ function buildGround() {
     const hurt = 1 - Math.min(1, t.hp / (t.dam ? 200 : 40));
     const corners = [[x, y], [x, y + 1], [x + 1, y + 1], [x + 1, y]];
     const cols = corners.map(c => colorAt(...c).lerp(MUD, hurt * .85));
-    quad(corners.map(([a, b]) => [a, -hurt * .12, b]), cols, [0, 1, 0], corners.map(([a, b]) => [a / 5, b / 5]));
+    quad(corners.map(c => { const [a, b] = corner(...c); return [a, -hurt * .12, b]; }), cols, [0, 1, 0], corners.map(([a, b]) => [a / 5, b / 5]));
     for (const [nx, ny, a, b] of [[0, 1, [x, y + 1], [x + 1, y + 1]], [1, 0, [x + 1, y + 1], [x + 1, y]], [0, -1, [x + 1, y], [x, y]], [-1, 0, [x, y], [x, y + 1]]]) {
       if (inside(x + nx, y + ny) && S.tiles[idx(x + nx, y + ny)].land) continue;
-      const top = [CLIFF, CLIFF], bot = CLIFF2;
-      quad([[a[0], -hurt * .12, a[1]], [a[0], -.5, a[1]], [b[0], -.5, b[1]], [b[0], -hurt * .12, b[1]]], [top[0], bot, bot, top[1]], [nx, 0, ny], [[0, .2], [0, 0], [.2, 0], [.2, .2]]);
+      const top = [CLIFF, CLIFF], bot = CLIFF2, from = corner(...a), to = corner(...b);
+      quad([[from[0], -hurt * .12, from[1]], [from[0], -.5, from[1]], [to[0], -.5, to[1]], [to[0], -hurt * .12, to[1]]], [top[0], bot, bot, top[1]], [nx, 0, ny], [[0, .2], [0, 0], [.2, 0], [.2, .2]]);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -898,35 +796,29 @@ function decorKind(x, y) {
   const n = noise(Math.floor(x / 3) * 17 + Math.floor(y / 3) * 71);
   if (n < .24 && noise(i) < .75) return "forest";
   if (n > .82) return "field";
-  if (noise(i + 9) < .06) return "rock";
-  return noise(i + 4) < .12 ? "bush" : null;
+  if (noise(i + 9) < .05) return "rock";
+  if (noise(i + 21) < .09 && (Math.abs(x - S.praha.x) === 1 || Math.abs(y - S.praha.y) === 1)) return "home";
+  return noise(i + 4) < .18 ? "bush" : null;
 }
 function buildDecor() {
   for (const g of [decorGroup, roadGroup]) { g.children.forEach(m => m.geometry.dispose()); g.clear(); }
+  propGroup.clear();
+  const put = (key, width, x, z, turn) => { const o = prop(key, width, turn); o.position.set(x, 0, z); propGroup.add(o); };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const kind = decorKind(x, y), i = idx(x, y);
     if (!kind) continue;
+    const turn = Math.floor(noise(i + 5) * 6) * Math.PI / 3;
     if (kind === "forest") {
-      for (const [k, [dx, dz]] of [[.25, .22], [.73, .38], [.36, .74], [.8, .8]].entries()) {
-        const s = .6 + noise(i * 3 + k) * .5, px = x + dx + noise(i + k) * .12, pz = y + dz;
-        part(decorGroup, "cyl", "#5a3d22", px, .1 * s, pz, .08 * s, .2 * s, .08 * s);
-        const c = noise(i + k * 5) > .5 ? "#2f6428" : "#3f7a2c";
-        if (noise(i + k * 11) < .3) { // listnáč
-          for (const [ax, ay, az, r] of [[0, .42, 0, .34], [.13, .34, .06, .22], [-.12, .36, -.05, .23], [.02, .56, -.04, .22], [-.04, .33, .13, .2]])
-            part(decorGroup, "rock", r > .25 ? "#4f8a30" : "#64a03a", px + ax * s, ay * s, pz + az * s, r * s, r * s, r * s);
-        } else for (let n = 0; n < 4; n++) // smrk
-          part(decorGroup, "cone", n % 2 ? c : "#356b2a", px, (.27 + n * .14) * s, pz, (.46 - n * .09) * s, .26 * s, (.46 - n * .09) * s).rotation.y = n;
-      }
+      put(["treesA", "treesB", "treesC"][Math.floor(noise(i + 1) * 3)], .95 + noise(i) * .2, x + .5, y + .5, turn);
     } else if (kind === "field") {
       const gold = noise(Math.floor(x / 3) + Math.floor(y / 3) * 5) > .5;
       box(decorGroup, gold ? "#a88a38" : "#6b5232", x + .5, 0, y + .5, .92, .02, .92);
       for (let k = 0; k < 5; k++) for (let n = 0; n < 9; n++)
         part(decorGroup, "pyr", gold ? (n % 2 ? "#e2c454" : "#cfae3c") : (n % 2 ? "#7ea83a" : "#679030"), x + .14 + k * .18, .06, y + .11 + n * .097, .09, .09 + noise(i + k * 9 + n) * .04, .08);
-      if (gold && noise(i + 2) > .7) part(decorGroup, "cyl", "#d9b85a", x + .5, .13, y + .5, .24, .2, .24).rotation.z = Math.PI / 2;
-    } else if (kind === "rock") {
-      part(decorGroup, "rock", "#99958a", x + .45, .08, y + .5, .42, .34, .36).rotation.set(noise(i), noise(i + 1) * 6, 0);
-      part(decorGroup, "rock", "#7d796f", x + .7, .04, y + .65, .22, .18, .22);
-    } else part(decorGroup, "rock", "#4b7a2c", x + .3 + noise(i) * .4, .07, y + .3 + noise(i + 2) * .4, .28, .22, .28);
+      if (gold && noise(i + 2) > .7) put("haybale", .3, x + .5, y + .5, turn);
+    } else if (kind === "rock") put(noise(i) > .5 ? "rock" : "rock2", .45 + noise(i + 3) * .25, x + .5, y + .5, turn);
+    else if (kind === "home") put(noise(i + 1) > .5 ? "home" : "home2", .62, x + .5, y + .5, turn);
+    else put(noise(i + 1) > .5 ? "tree" : "tree2", .34, x + .3 + noise(i) * .4, y + .3 + noise(i + 2) * .4, turn);
   }
   const p = S.praha;
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -1132,7 +1024,7 @@ function reset() {
   models.clear();
   for (const p of particles) scene.remove(p.s);
   particles.length = 0;
-  cam = { x: S.praha.x + .5, y: S.praha.y + .5, z: cv.clientWidth < 700 ? 3 : 1.5 };
+  cam = { x: S.praha.x + .5, y: S.praha.y + .5, z: cv.clientWidth < 700 ? 3.4 : 2.2 };
   updateCamera();
   $("msg").textContent = "";
 }
@@ -1244,7 +1136,8 @@ function cameo(parent, id, name, cost, title, image, onclick, state) {
   $(parent).appendChild(b);
   updaters.push(() => state(b));
 }
-const ICON = { praha:[1.1,.6], tovarna:[.85,.42], kasarna:[.82,.3], lodenice:[.85,.38], delo:[.68,.22], hraz:[.75,.05] };
+const ICON = { praha:[1.5,.95], tovarna:[.95,.5], kasarna:[.82,.3], lodenice:[.95,.35], delo:[1,.55], hraz:[.75,.1] };
+function makeIcons() {
 for (const [k, d] of Object.entries(BUILD))
   cameo("build", "b-" + k, d.name, d.cost, d.text, shot(buildingModel(k), ...ICON[k]),
     () => { mode = mode === k ? null : k; sel.clear(); },
@@ -1254,6 +1147,7 @@ for (const [k, d] of Object.entries(UNIT))
     k === "vojak" ? shot(soldierModel(), .68, .44, -.3) : shot(boatModel(), .82, .24, .25),
     () => recruit(S, k),
     b => b.disabled = S.money < d.cost || !buildings(S, d.needs).length);
+}
 for (const [k, label] of [["vojak", "Vojáci"], ["clun", "Čluny"]]) {
   const b = document.createElement("button");
   b.id = "s-" + k; b.title = "vybrat všechny";
@@ -1385,7 +1279,10 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-fit(); reset(); fit(); sync(0); draw(); refresh(); drawRadar(); show(HELP, "Do boje"); requestAnimationFrame(frame);
+loadAssets().then(() => {
+  makeIcons(); fit(); reset(); fit(); sync(0); draw(); refresh(); drawRadar(); show(HELP, "Do boje");
+  requestAnimationFrame(now => { last = now; frame(now); });
+});
 </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 # Válka s mloky
 
 Hra v prohlížeči na motivy románu Karla Čapka. Žádná instalace, běží i bez internetu.
-3D grafiku zajišťuje knihovna Three.js (MIT, složka `vendor/`).
+3D grafiku zajišťuje knihovna Three.js (MIT), modely budov a stromů jsou od KayKit (kaylousberg.com) a Kenney (kenney.nl), licence CC0. Vše je ve složce `vendor/`.
 
 - `index.html` – strategie v reálném čase (izometrický pohled)
 - `tahova.html` – původní tahová verze
