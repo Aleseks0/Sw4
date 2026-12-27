@@ -19,7 +19,8 @@
           background:linear-gradient(90deg,#2b2d31,#4a4d53 12%,#33363b 88%,#1c1d20); }
   #money { position:sticky; top:0; z-index:1; flex:none; background:#0a0a0a; border:2px inset #777; color:#ffd94a; text-align:center; font:bold 22px "Courier New",monospace; padding:2px; }
   #radar { width:100%; background:#000; border:3px ridge #9a2a20; cursor:pointer; flex:none; }
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; flex:none; }
+  #build, #train { grid-template-columns:repeat(3,1fr); }
   h2 { margin:2px 0 0; font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#ff6a50; }
   button { font:inherit; color:#e8e2d0; background:linear-gradient(#5a5e66,#2a2c30); border:2px outset #80848c; padding:4px 5px; cursor:pointer; }
   button:active, button[aria-pressed="true"] { border-style:inset; background:linear-gradient(#5c1712,#9a2a20); }
@@ -28,7 +29,7 @@
   #over { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   #view::after { content:""; position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 0 90px 20px #000a; }
   .cameo img { display:block; width:100%; height:auto; }
-  .cameo span { display:block; font-size:11px; padding:1px 0 2px; background:#000a; }
+  .cameo span { display:block; font-size:10px; padding:1px 0 2px; background:#000a; }
   .cameo i { position:absolute; right:3px; top:2px; font-style:normal; font-weight:bold; font-size:11px; color:#ffd94a; text-shadow:1px 1px 1px #000; }
   dialog { max-width:540px; color:#e8e2d0; background:linear-gradient(#3a3d43,#1d1f22); border:4px ridge #9a2a20; padding:18px 22px; font-size:15px; }
   dialog::backdrop { background:#000b; }
@@ -60,6 +61,7 @@
       <button id="pause">Pauza</button><button id="speed">Rychlost 1×</button>
       <button id="zin">Přiblížit +</button><button id="zout">Oddálit −</button>
     </div>
+    <div class="grid"><button id="bomb">Hlubinná puma</button><button id="mute">Zvuk: ano</button></div>
     <button id="trade">Obchodovat s mloky</button>
     <button id="help">Jak se hraje</button>
   </div>
@@ -81,9 +83,12 @@ const BUILD = {
   hraz:     { name:"Hráz",     cost:15,  coast:true, text:"pobřeží vydrží mnohem déle" },
 };
 const UNIT = {
-  vojak: { name:"Voják", cost:25, hp:80,  speed:2.2, range:2.6, dmg:12, needs:"kasarna",  water:false },
-  clun:  { name:"Člun",  cost:60, hp:160, speed:3.0, range:3.6, dmg:22, needs:"lodenice", water:true },
+  vojak: { name:"Voják", cost:25,  hp:80,  speed:2.2, range:2.6, dmg:12, reload:.7,  needs:["kasarna"],            water:false },
+  clun:  { name:"Člun",  cost:60,  hp:160, speed:3.0, range:3.6, dmg:22, reload:.7,  needs:["lodenice"],           water:true },
+  tank:  { name:"Tank",  cost:130, hp:380, speed:1.4, range:3.8, dmg:40, reload:1.5, needs:["kasarna", "tovarna"], water:false, splash:1 },
 };
+const BOMB = { cost:150, cooldown:25, delay:1.6, radius:2.2, dmg:150, nest:350 };
+const canRecruit = (s, kind) => UNIT[kind].needs.every(n => buildings(s, n).length);
 
 const idx = (x, y) => y * W + x;
 const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
@@ -105,7 +110,7 @@ function newGame(rng = Math.random) {
   }
   const s = {
     rng, tiles, t: 0, money: 220, trade: false, arms: 0, wave: PEACE, waves: 0,
-    newts: [], units: [], shots: [], over: null, log: [], nextId: 1,
+    newts: [], units: [], shots: [], bombs: [], bombReady: 0, blasts: 0, over: null, log: [], nextId: 1,
     nests: [[2, 2], [W - 2, 2], [2, H - 2], [W - 2, H - 2]].map(([x, y]) => ({ x, y, hp: NEST_HP })),
   };
   s.praha = { x: Math.floor(W / 2), y: Math.floor(H / 2) };
@@ -136,8 +141,8 @@ const centre = i => ({ x: i % W + .5, y: Math.floor(i / W) + .5 });
 
 function recruit(s, kind) {
   const d = UNIT[kind];
-  const home = buildings(s, d.needs);
-  if (s.over || !home.length || s.money < d.cost) return false;
+  if (s.over || !canRecruit(s, kind) || s.money < d.cost) return false;
+  const home = buildings(s, d.needs[0]);
   const h = home[Math.floor(s.rng() * home.length)];
   const spot = d.water ? around(h.i).find(n => !s.tiles[n].land) : h.i;
   if (spot === undefined) return false;
@@ -171,6 +176,15 @@ function order(s, units, x, y) {
   for (const u of units) u.path = findPath(s, u, { x, y }, UNIT[u.kind].water);
 }
 
+// hlubinná puma: po krátké chvíli vybuchne a zasáhne mloky i hnízda v okolí
+function dropBomb(s, x, y) {
+  if (s.over || s.money < BOMB.cost || s.t < s.bombReady || !inside(Math.floor(x), Math.floor(y)) || !buildings(s, "lodenice").length) return false;
+  s.money -= BOMB.cost;
+  s.bombReady = s.t + BOMB.cooldown;
+  s.bombs.push({ x, y, ttl: BOMB.delay });
+  return true;
+}
+
 function sink(s, i) {
   const t = s.tiles[i];
   if (t.b && t.b.type === "praha") { s.over = { won: false }; return; }
@@ -185,11 +199,13 @@ function spawnWave(s) {
   const hp = 30 + s.waves * 3 + s.arms / 6;
   // jedna vlna vychází z jednoho až dvou hnízd
   const from = [alive[Math.floor(s.rng() * alive.length)], alive[Math.floor(s.rng() * alive.length)]];
-  for (let k = 0; k < size; k++) {
-    const n = from[k % 2];
-    s.newts.push({ x: n.x + s.rng() * 2 - 1, y: n.y + s.rng() * 2 - 1, hp, max: hp,
-      warrior: s.waves > 2 && s.rng() < .3, cool: 0 });
+  const giants = Math.max(0, Math.floor((s.waves - 3) / 2)); // od 5. vlny lezou i obři
+  for (let k = 0; k < size + giants; k++) {
+    const n = from[k % 2], giant = k >= size, life = giant ? hp * 4 : hp;
+    s.newts.push({ x: n.x + s.rng() * 2 - 1, y: n.y + s.rng() * 2 - 1, hp: life, max: life,
+      giant, warrior: !giant && s.waves > 2 && s.rng() < .3, cool: 0 });
   }
+  if (giants === 1 && s.waves === 5) say(s, "Pozor, z hlubin vylézají obří mloci!");
   say(s, s.waves === 1 ? "VÁLKA! „Haló, lidé! Potřebujeme mělčiny,“ skřehotá rozhlas. Mloci vyrážejí z hnízd."
                        : `${s.waves}. vlna: ${size} mloků.`);
 }
@@ -233,7 +249,11 @@ function step(s, dt) {
     if (u.cool <= 0) {
       let target = nearest(s.newts, u, d.range);
       if (!target && d.water) target = nearest(s.nests.filter(n => n.hp > 0), u, d.range + .5);
-      if (target) { shoot(s, u, target, d.dmg); u.cool = .7; }
+      if (target) {
+        shoot(s, u, target, d.dmg); u.cool = d.reload;
+        s.shots.at(-1).kind = u.kind;
+        if (d.splash) for (const m of s.newts) if (m !== target && dist(m, target) <= d.splash) m.hp -= d.dmg * .5;
+      }
     }
   }
 
@@ -256,12 +276,23 @@ function step(s, dt) {
     for (const u of s.units) if (dist(u, n) <= 4.8) { shoot(s, n, u, 6 + s.waves * 1); n.cool = .8; }
   }
 
+  // hlubinné pumy
+  for (const b of s.bombs) {
+    b.ttl -= dt;
+    if (b.ttl > 0) continue;
+    for (const m of s.newts) if (dist(m, b) <= BOMB.radius) m.hp -= BOMB.dmg;
+    for (const n of s.nests) if (n.hp > 0 && dist(n, b) <= BOMB.radius) n.hp -= BOMB.nest;
+    s.blasts++;
+  }
+  s.bombs = s.bombs.filter(b => b.ttl > 0);
+
   // mloci: válečníci lezou po souši, ostatní si prokopávají kanál ku Praze
   const goal = { x: s.praha.x + .5, y: s.praha.y + .5 };
   for (const m of s.newts) {
     m.cool -= dt;
     const unit = nearest(s.units, m, 1.2);
-    if (unit) { unit.hp -= (8 + s.arms / 40) * dt; continue; }
+    const power = m.giant ? 2.5 : 1;
+    if (unit) { unit.hp -= (8 + s.arms / 40) * power * dt; continue; }
     let aim = goal;
     if (m.warrior) {
       let bd = 1e9;
@@ -269,10 +300,10 @@ function step(s, dt) {
     }
     const l = dist(m, aim) || 1;
     const here = tileAt(s, m.x, m.y);
-    const speed = (here && here.land ? .55 : 1.1) * dt;
+    const speed = (here && here.land ? .55 : 1.1) * (m.giant ? .7 : 1) * dt;
     const nx = m.x + (aim.x - m.x) / l * Math.min(speed, l), ny = m.y + (aim.y - m.y) / l * Math.min(speed, l);
     const t = tileAt(s, nx, ny), here_b = here && here.b;
-    const dmg = (6 + s.arms / 30) * dt;
+    const dmg = (6 + s.arms / 30) * power * dt;
     if (here_b) {
       here.b.hp -= dmg * 1.5;
       if (here.b.hp <= 0) {
@@ -611,6 +642,26 @@ function makeNest() {
   return g;
 }
 
+function makeTank() {
+  const g = new THREE.Group();
+  for (const z of [-.2, .2]) {
+    box(g, "#2b2d28", 0, .02, z, .74, .16, .13);
+    for (let k = -3; k <= 3; k++) box(g, "#4a4d44", k * .11, .18, z, .045, .018, .14);
+    for (let k = -2; k <= 2; k++) part(g, "cyl", "#5a5e52", k * .14, .09, z * 1.34, .12, .025, .12).rotation.x = Math.PI / 2;
+  }
+  box(g, "#66743f", 0, .13, 0, .66, .14, .29); box(g, "#5a6838", .02, .27, 0, .58, .03, .5);
+  const slope = box(g, "#66743f", .34, .15, 0, .14, .09, .29); slope.rotation.z = -.5;
+  for (const z of [-.08, .08]) part(g, "ball", "#ffe29a", .39, .24, z, .045, .045, .045, LIT);
+  box(g, "#4a5530", -.28, .3, 0, .12, .06, .36);
+  const t = group(g, "turret", -.02, .3, 0);
+  part(t, "cyl", "#6f7e45", 0, .075, 0, .36, .15, .36); part(t, "cyl", "#5a6838", -.05, .17, .04, .16, .05, .16);
+  box(t, "#5a6838", .16, .03, 0, .08, .1, .16);
+  strut(t, "#3a3f30", [.16, .085, 0], [.62, .09, 0], .05, "cyl"); strut(t, "#20231c", [.56, .089, 0], [.64, .09, 0], .075, "cyl");
+  strut(t, "#222222", [-.14, .14, -.1], [-.17, .5, -.11], .008); box(t, "#d8281c", -.145, .45, -.11, .06, .035, .008);
+  return g;
+}
+const tankModel = () => instance("tank", makeTank);
+
 // sloučí díly každé skupiny do jednoho objektu na materiál
 const paint = new Map();
 function compact(g) {
@@ -868,7 +919,7 @@ function sync(dt) {
     if (!up && dt && Math.random() < dt * 4) particle(n.x, .2, n.y, "#333333", .2, .1, .5, 0, 2.5, .6, .3);
   }
   for (const u of S.units) {
-    const boat = u.kind === "clun", o = get(u, boat ? boatModel : soldierModel, "unit"), next = u.path[0];
+    const boat = u.kind === "clun", o = get(u, boat ? boatModel : u.kind === "tank" ? tankModel : soldierModel, "unit"), next = u.path[0];
     let aim = next ? Math.atan2(next.y - u.y, next.x - u.x) : null;
     const foe = !next && (nearest(S.newts, u, UNIT[u.kind].range) || (boat && nearest(S.nests.filter(n => n.hp > 0), u, UNIT[u.kind].range + .5)));
     if (foe) aim = Math.atan2(foe.y - u.y, foe.x - u.x);
@@ -877,13 +928,18 @@ function sync(dt) {
     if (boat) {
       o.obj.userData.inner.rotation.x = Math.sin(clock * 1.9 + u.id) * .05;
       if (next && dt && Math.random() < dt * 14) particle(u.x - Math.cos(o.angle) * .65, -.28, u.y - Math.sin(o.angle) * .65, "#e8f6fa", .14, 0, .03, 0, 1.1, .25, .1);
+    } else if (u.kind === "tank") {
+      const turret = o.obj.userData.turret, target = nearest(S.newts, u, UNIT.tank.range);
+      turret.rotation.y = target ? o.angle - Math.atan2(target.y - u.y, target.x - u.x) : 0;
+      if (next && dt && Math.random() < dt * 8) particle(u.x - Math.cos(o.angle) * .45, .08, u.y - Math.sin(o.angle) * .45, "#9a8a66", .12, 0, .25, 0, .7, .5, .2);
     } else o.obj.userData.legs.forEach((l, k) => l.rotation.z = next ? Math.sin(clock * 11 + k * Math.PI) * .7 : 0);
   }
   S.newts.forEach(m => {
     const o = get(m, () => newtModel(m.warrior), "newt"), t = tileAt(S, m.x, m.y), swim = !t || !t.land;
     turn(o, Math.atan2(S.praha.y + .5 - m.y, S.praha.x + .5 - m.x), dt);
     const phase = o.obj.id;
-    o.obj.position.set(m.x, swim ? -.45 : 0, m.y);
+    o.obj.position.set(m.x, swim ? (m.giant ? -.7 : -.45) : 0, m.y);
+    o.obj.scale.setScalar(m.giant ? 1.9 : 1);
     o.obj.userData.tail.forEach((j, k) => j.rotation.y = Math.sin(clock * 8 - k * .75 + phase) * .25);
     o.obj.userData.legs.forEach((l, k) => l.rotation.y = Math.sin(clock * 9 + phase + (k === 0 || k === 3 ? 0 : Math.PI)) * .45);
     if (swim && dt && Math.random() < dt * 3) particle(m.x, -.3, m.y, "#d5eef5", .12, 0, .02, 0, .8, .25, .1);
@@ -891,7 +947,7 @@ function sync(dt) {
   for (const [key, o] of models) if (!live.has(key)) {
     scene.remove(o.obj); models.delete(key);
     const p = o.obj.position;
-    if (o.kind === "newt") burst(p.x, .2, p.z, 12, ["#58b04a", "#2c8660", "#9be8b0"], .09, 1.6);
+    if (o.kind === "newt") sfx("croak"), burst(p.x, .2, p.z, 12, ["#58b04a", "#2c8660", "#9be8b0"], .09, 1.6);
     else if (o.kind === "unit" || o.kind === "building") explode(p.x, p.z, o.kind === "building" ? 2 : 1);
     else if (o.kind === "dam") burst(p.x, .2, p.z, 14, ["#a9a69c", "#77736a"], .14, 2);
   }
@@ -925,6 +981,7 @@ function burst(x, y, z, n, colors, size, power, glow = false) {
   }
 }
 function explode(x, z, big) {
+  sfx("boom");
   for (let k = 0; k < 7 * big; k++) {
     const off = () => (Math.random() - .5) * .5 * big;
     particle(x + off(), .2 + Math.random() * .3, z + off(), k % 2 ? "#ff7a18" : "#ffd45a", .4 * big, off(), .6, off(), .35 + Math.random() * .3, 1.2, 0, true);
@@ -941,6 +998,7 @@ const tracerMat = new THREE.MeshBasicMaterial({ color: "#ffe9a0", blending: THRE
 const tracers = new Map();
 function syncShots() {
   for (const h of S.shots) if (!tracers.has(h)) {
+    sfx(h.kind === "vojak" ? "rifle" : "cannon");
     const a = new THREE.Vector3(h.x1, .35, h.y1), b = new THREE.Vector3(h.x2, .2, h.y2);
     const m = new THREE.Mesh(tracerGeo, tracerMat);
     m.position.copy(a).lerp(b, .5); m.lookAt(b); m.scale.set(.045, .045, a.distanceTo(b));
@@ -962,6 +1020,22 @@ function stepParticles(dt) {
   flash.intensity = Math.max(0, flash.intensity - dt * 9);
 }
 
+// padající pumy a gejzíry po výbuchu
+const bombs = new Map();
+function syncBombs() {
+  for (const b of S.bombs) {
+    if (!bombs.has(b)) { const m = new THREE.Mesh(geo.cyl, mat("#2b2f33")); m.scale.set(.25, .45, .25); m.castShadow = true; scene.add(m); bombs.set(b, m); }
+    const m = bombs.get(b); m.position.set(b.x, -.2 + b.ttl * 5, b.y); m.rotation.z = b.ttl * 4;
+  }
+  for (const [b, m] of bombs) if (!S.bombs.includes(b)) {
+    scene.remove(m); bombs.delete(b);
+    if (b.ttl > 0) continue;
+    burst(b.x, -.2, b.y, 60, ["#eaf8fc", "#9fd4e4", "#ffffff"], .28, 3.4);
+    for (let k = 0; k < 10; k++) particle(b.x + Math.cos(k) * .9, -.1, b.y + Math.sin(k) * .9, "#dff4fa", .5, Math.cos(k) * 1.4, 1.6, Math.sin(k) * 1.4, .9, 1.2);
+    flash.position.set(b.x, 1.2, b.y); flash.intensity = 6;
+  }
+}
+
 // kruh dosahu a zvýraznění pole při stavbě
 const cursor = new THREE.Mesh(new THREE.PlaneGeometry(.96, .96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: .5, depthTest: false }));
 const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([...Array(64)].map((_, k) => new THREE.Vector3(Math.cos(k / 64 * 6.2832), 0, Math.sin(k / 64 * 6.2832)))),
@@ -970,6 +1044,7 @@ scene.add(cursor, ring);
 function syncCursor() {
   cursor.visible = ring.visible = false;
   if (!mode || !hover || !inside(Math.floor(hover.x), Math.floor(hover.y))) return;
+  if (mode === "puma") { ring.visible = true; ring.position.set(hover.x, .1, hover.y); ring.scale.setScalar(BOMB.radius); return; }
   const x = Math.floor(hover.x), y = Math.floor(hover.y), t = S.tiles[idx(x, y)];
   const ok = t.land && (!BUILD[mode].coast || isCoast(S, idx(x, y))) && (mode === "hraz" ? !t.dam : !t.b) && S.money >= BUILD[mode].cost;
   cursor.visible = true; cursor.position.set(x + .5, .08, y + .5); cursor.material.color.set(ok ? "#3cff3c" : "#ff2a2a");
@@ -1047,7 +1122,7 @@ function drawOverlay() {
   for (const u of S.units) {
     const picked = sel.has(u.id), p = project(u.x, u.y, u.kind === "clun" ? 0 : .3);
     if (picked) {
-      const rx = (u.kind === "clun" ? .75 : .32) * ppu, ry = .42 * ppu;
+      const rx = (u.kind === "clun" ? .75 : u.kind === "tank" ? .6 : .32) * ppu, ry = .42 * ppu;
       og.strokeStyle = "#fff"; og.lineWidth = 1.5;
       for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         const cx = p.x + sx * rx, cy = p.y + sy * ry;
@@ -1061,7 +1136,7 @@ function drawOverlay() {
     }
     if (picked || u.hp < UNIT[u.kind].hp) healthBar(project(u.x, u.y, .95), u.hp / UNIT[u.kind].hp);
   }
-  for (const m of S.newts) if (m.hp < m.max) healthBar(project(m.x, m.y, .6), m.hp / m.max, 20);
+  for (const m of S.newts) if (m.hp < m.max) healthBar(project(m.x, m.y, m.giant ? 1.2 : .6), m.hp / m.max, m.giant ? 36 : 20);
   if (drag && drag.box) { og.strokeStyle = "#fff"; og.lineWidth = 1; og.strokeRect(drag.sx, drag.sy, drag.ex - drag.sx, drag.ey - drag.sy); }
   if (paused) { og.fillStyle = "#000b"; og.fillRect(cv.clientWidth / 2 - 90, 40, 180, 34); og.fillStyle = "#ffd94a"; og.font = "bold 20px sans-serif"; og.textAlign = "center"; og.fillText("PAUZA", cv.clientWidth / 2, 64); }
 }
@@ -1114,6 +1189,62 @@ const shot = (() => {
   };
 })();
 
+// ----- zvuky a hudba (vytvářené za běhu, žádné soubory) -----
+let ac = null, master, noiseBuf, muted = false, beat = 0;
+const lastPlayed = {};
+function audioStart() {
+  if (ac) return void (ac.state === "suspended" && ac.resume());
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  ac = new AC();
+  master = ac.createGain(); master.gain.value = muted ? 0 : .5; master.connect(ac.destination);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const data = noiseBuf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  setInterval(music, 300);
+}
+function tone(type, from, to, time, vol, delay = 0) {
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + time);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + time);
+  o.connect(g).connect(master); o.start(t); o.stop(t + time);
+}
+function hiss(freq, time, vol, type = "lowpass", delay = 0) {
+  const t = ac.currentTime + delay, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = noiseBuf; f.type = type; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * .3, t + time);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + time);
+  src.connect(f).connect(g).connect(master); src.start(t, Math.random() * .5); src.stop(t + time);
+}
+const SOUNDS = { // jméno: [nejkratší odstup v s, zvuk]
+  rifle: [.09, () => { hiss(3500, .09, .22, "bandpass"); tone("square", 320, 90, .05, .05); }],
+  cannon: [.15, () => { hiss(900, .3, .5); tone("sine", 140, 45, .3, .45); }],
+  boom: [.12, () => { hiss(700, .7, .7); tone("sine", 100, 30, .6, .6); }],
+  splash: [.3, () => { hiss(2200, .6, .3, "bandpass"); tone("sine", 70, 30, .8, .6); hiss(500, .9, .5, "lowpass", .1); }],
+  croak: [.25, () => { for (let k = 0; k < 3; k++) tone("sawtooth", 210 - Math.random() * 60, 80, .08, .12, k * .07); }],
+  build: [.05, () => { tone("square", 240, 240, .06, .12); tone("square", 360, 360, .08, .12, .08); hiss(1500, .15, .2); }],
+  recruit: [.05, () => { tone("triangle", 440, 440, .08, .2); tone("triangle", 660, 660, .12, .2, .09); }],
+  denied: [.2, () => tone("sawtooth", 130, 110, .18, .15)],
+  siren: [3, () => { for (let k = 0; k < 2; k++) { tone("sawtooth", 260, 520, .7, .14, k * 1.3); tone("sawtooth", 520, 260, .6, .14, k * 1.3 + .7); } }],
+  win: [1, () => [392, 523, 659, 784].forEach((f, k) => tone("triangle", f, f, .45, .25, k * .18))],
+  lose: [1, () => [330, 262, 220, 165].forEach((f, k) => tone("sawtooth", f, f * .98, .6, .16, k * .35))],
+};
+function sfx(name) {
+  if (!ac || muted) return;
+  const [gap, play] = SOUNDS[name];
+  if (ac.currentTime - (lastPlayed[name] ?? -9) < gap) return;
+  lastPlayed[name] = ac.currentTime; play();
+}
+// tichý pochod: bubínek a basa
+function music() {
+  if (!ac || muted || ac.state !== "running" || !S || paused || S.over || $("dlg").open) return;
+  const bass = [55, 55, 65.4, 55, 73.4, 65.4, 55, 49][Math.floor(beat / 4) % 8];
+  if (beat % 4 === 0) { tone("triangle", bass * 2, bass * 2, .5, .16); tone("sine", 90, 40, .2, .25); }
+  if (beat % 4 === 2) tone("triangle", bass * 3, bass * 3, .3, .08);
+  if (S.waves && (beat % 2 === 1 || beat % 8 === 6)) hiss(5000, .08, .07, "highpass");
+  beat++;
+}
+for (const type of ["pointerdown", "keydown"]) addEventListener(type, audioStart, true);
+
 // ----- boční panel -----
 const HELP = `<h3>Válka s mloky</h3>
 <p>Mloci se prokopávají ku <b>Praze</b>. <b>Vyhrajete</b>, když torpédovými čluny zničíte všechna čtyři hnízda v rozích mapy. <b>Prohrajete</b>, když padne Praha.</p>
@@ -1121,6 +1252,7 @@ const HELP = `<h3>Válka s mloky</h3>
 <b>Rozkazy:</b> klepněte na jednotku nebo ji obtáhněte rámečkem, pak klepněte na cíl.<br>
 <b>Kamera:</b> šipky, kolečko myši, tažení pravým tlačítkem nebo dvěma prsty, klepnutí na radar.<br>
 <b>Ostatní:</b> mezerník = pauza (rozkazy platí i při ní), Esc = zrušit výběr.</p>
+<p><b>Tank</b> potřebuje kasárny i továrnu a zasahuje víc mloků najednou. <b>Hlubinná puma</b> (s loděnicí) ničí mloky i hnízda v kruhu.</p>
 <p><b>Obchod s mloky</b> přidá peníze, ale mloci tím natrvalo sílí.</p>`;
 
 function show(html, ok) {
@@ -1144,12 +1276,12 @@ for (const [k, d] of Object.entries(BUILD))
     () => { mode = mode === k ? null : k; sel.clear(); },
     b => { b.disabled = S.money < d.cost && mode !== k; b.setAttribute("aria-pressed", mode === k); });
 for (const [k, d] of Object.entries(UNIT))
-  cameo("train", "u-" + k, d.name, d.cost, `potřebuje: ${BUILD[d.needs].name}`,
-    k === "vojak" ? shot(soldierModel(), .68, .44, -.3) : shot(boatModel(), .82, .24, .25),
-    () => recruit(S, k),
-    b => b.disabled = S.money < d.cost || !buildings(S, d.needs).length);
+  cameo("train", "u-" + k, d.name, d.cost, `potřebuje: ${d.needs.map(n => BUILD[n].name).join(" a ")}`,
+    k === "vojak" ? shot(soldierModel(), .68, .44, -.3) : k === "tank" ? shot(tankModel(), .7, .2, -.4) : shot(boatModel(), .82, .24, .25),
+    () => { if (recruit(S, k)) sfx("recruit"); },
+    b => b.disabled = S.money < d.cost || !canRecruit(S, k));
 }
-for (const [k, label] of [["vojak", "Vojáci"], ["clun", "Čluny"]]) {
+for (const [k, label] of [["vojak", "Vojáci"], ["tank", "Tanky"], ["clun", "Čluny"]]) {
   const b = document.createElement("button");
   b.id = "s-" + k; b.title = "vybrat všechny";
   b.onclick = () => { mode = null; sel = new Set(S.units.filter(u => u.kind === k).map(u => u.id)); refresh(); };
@@ -1161,6 +1293,8 @@ const togglePause = () => { paused = !paused; refresh(); };
 const zoomBy = f => { cam.z *= f; clampCam(); };
 $("pause").onclick = togglePause;
 $("speed").onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; refresh(); };
+$("mute").onclick = () => { muted = !muted; if (master) master.gain.value = muted ? 0 : .5; refresh(); };
+$("bomb").onclick = () => { mode = mode === "puma" ? null : "puma"; sel.clear(); refresh(); };
 $("zin").onclick = () => zoomBy(1.3);
 $("zout").onclick = () => zoomBy(1 / 1.3);
 $("trade").onclick = () => { S.trade = !S.trade; refresh(); };
@@ -1232,8 +1366,12 @@ cv.onpointerup = e => {
   if (!d) return;
   const p = screen(e), w = world(p);
   if (d.button !== 0) { if (!d.moved) { sel.clear(); mode = null; } return refresh(); }
-  if (mode) {
-    if (!place(S, mode, w.x, w.y)) say(S, BUILD[mode].coast ? "Sem to nejde – vyberte volné pobřeží." : "Sem to nejde – vyberte volnou pevninu.");
+  if (mode === "puma") {
+    if (dropBomb(S, w.x, w.y)) mode = null; else { sfx("denied"); say(S, "Puma teď shodit nejde."); }
+  } else if (mode) {
+    const built = place(S, mode, w.x, w.y);
+    sfx(built ? "build" : "denied");
+    if (!built) say(S, BUILD[mode].coast ? "Sem to nejde – vyberte volné pobřeží." : "Sem to nejde – vyberte volnou pevninu.");
     else if (mode !== "hraz") mode = null;
   } else if (d.box) {
     const x1 = Math.min(d.sx, p.x), x2 = Math.max(d.sx, p.x), y1 = Math.min(d.sy, p.y), y2 = Math.max(d.sy, p.y);
@@ -1256,6 +1394,12 @@ function refresh() {
     + `<span>Hnízda <b>${S.nests.filter(n => n.hp > 0).length}</b></span>`
     + `<span>Výzbroj mloků <b>${Math.floor(S.arms)}</b></span>`;
   updaters.forEach(f => f());
+  const wait = Math.ceil(S.bombReady - S.t), bomb = $("bomb");
+  bomb.textContent = wait > 0 ? `Puma za ${wait} s` : `Hlubinná puma ${BOMB.cost}`;
+  bomb.title = "potřebuje: Loděnice";
+  bomb.disabled = mode !== "puma" && (wait > 0 || S.money < BOMB.cost || !buildings(S, "lodenice").length);
+  bomb.setAttribute("aria-pressed", mode === "puma");
+  $("mute").textContent = muted ? "Zvuk: ne" : "Zvuk: ano";
   $("pause").setAttribute("aria-pressed", paused);
   $("speed").textContent = `Rychlost ${speed}×`;
   $("trade").setAttribute("aria-pressed", S.trade);
@@ -1264,6 +1408,7 @@ function refresh() {
 }
 
 let last = performance.now(), ui = 0;
+const heard = { waves: 0, blasts: 0, over: false };
 function frame(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now;
   const running = !paused && !$("dlg").open && !S.over;
@@ -1273,7 +1418,10 @@ function frame(now) {
     if ((msgTimer -= dt) <= 0) $("msg").textContent = "";
   }
   const vis = running ? dt * speed : 0;
-  sync(vis); syncShots(); stepParticles(vis);
+  if (S.waves !== heard.waves) { if (S.waves > heard.waves) { sfx("siren"); setTimeout(() => sfx("croak"), 900); } heard.waves = S.waves; }
+  if (S.blasts !== heard.blasts) { heard.blasts = S.blasts; sfx("splash"); }
+  if (!!S.over !== heard.over) { heard.over = !!S.over; if (S.over) sfx(S.over.won ? "win" : "lose"); }
+  sync(vis); syncShots(); syncBombs(); stepParticles(vis);
   draw();
   if ((ui += dt) > .15) { ui = 0; refresh(); drawRadar(); }
   if (S.over && !$("dlg").open) show(S.over.won

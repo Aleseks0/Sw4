@@ -8,4 +8,6 @@ Hra v prohlížeči na motivy románu Karla Čapka. Žádná instalace, běží 
 
 **Cíl (reálný čas):** torpédovými čluny zničit všechna čtyři hnízda mloků a neztratit Prahu.
 
+**Novinky:** tank (kasárny + továrna), hlubinná puma (loděnice), obří mloci od 5. vlny, zvuky a hudba.
+
 **Ovládání:** stavbu vyberete v bočním panelu a umístíte klepnutím. Jednotky vyberete klepnutím nebo rámečkem a klepnutím na cíl je pošlete. Šipky, kolečko a tažení pravým tlačítkem (nebo dva prsty) hýbou kamerou, mezerník je pauza.
