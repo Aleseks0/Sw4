@@ -3,415 +3,514 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Zlatý aport</title>
-<meta name="claude:search" content="Zlatý aport je česká arkádová hra, ve které zlatý labrador aportuje míček v parku. Hráč běhá, skáče přes klády, sbírá kosti a štěká na veverku, aby stihl co nejvíc kol v časovém limitu. Ovládá se klávesnicí nebo dotykem.">
+<title>Zlaté tlapky</title>
+<meta name="claude:search" content="Zlaté tlapky jsou česká dobrodružná plošinovka, ve které zlatý labrador Max honí straku, která ukradla klíč od domu. Tři úrovně: park, les a jeskyně, s nepřáteli, kostmi, zakopanými medailemi, dvojitým skokem a závěrečným bossem. Ovládá se klávesnicí nebo dotykem.">
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#8ecdf2;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#111b26;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
   canvas{display:block;width:100%;height:100%}
-  #touch{position:fixed;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));display:none;justify-content:space-between;padding:0 12px;pointer-events:none}
-  #touch div{display:flex;gap:10px}
-  #touch button{pointer-events:auto;width:68px;height:68px;border-radius:50%;border:2px solid #fff;background:#0006;color:#fff;font-size:24px;font-weight:700;touch-action:none}
+  #touch{position:fixed;left:0;right:0;bottom:max(10px,env(safe-area-inset-bottom));display:none;justify-content:space-between;padding:0 10px;pointer-events:none}
+  #touch div{display:flex;gap:8px;align-items:flex-end}
+  #touch button{pointer-events:auto;width:62px;height:62px;border-radius:50%;border:2px solid #fffc;background:#0005;color:#fff;font-size:20px;font-weight:700;touch-action:none}
   @media (pointer:coarse){#touch{display:flex}}
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Hra Zlatý aport"></canvas>
+<canvas id="c" aria-label="Plošinovka Zlaté tlapky"></canvas>
 <div id="touch">
-  <div><button data-k="left" aria-label="Doleva">◀</button><button data-k="right" aria-label="Doprava">▶</button></div>
+  <div><button data-k="left" aria-label="Doleva">◀</button><button data-k="down" aria-label="Hrabat">▼</button><button data-k="right" aria-label="Doprava">▶</button></div>
   <div><button data-k="bark" aria-label="Štěkni">HAF</button><button data-k="jump" aria-label="Skok">▲</button></div>
 </div>
 <script>
 const cv = document.getElementById('c'), g = cv.getContext('2d');
-const H = 450, GROUND = 370, HOME = 150, ROUND_TIME = 60;
-let W = 800, scale = 1, offY = 0;
-
+const T = 40, H = 480, PW = 30, PH = 36, GRAV = 1900;
+let W = 800, VH = H, scale = 1, offY = 0, dpr = 1;
 function resize(){
-  const d = window.devicePixelRatio || 1, cw = innerWidth, ch = innerHeight;
-  cv.width = cw * d; cv.height = ch * d;
-  scale = Math.min(ch / H, cw / 560);
+  dpr = window.devicePixelRatio || 1;
+  const cw = innerWidth, ch = innerHeight;
+  cv.width = cw * dpr; cv.height = ch * dpr;
+  // na dotykovém displeji necháme pod hrou pruh pro tlačítka
+  VH = matchMedia('(pointer:coarse)').matches && cw > ch ? H + 110 : H;
+  scale = Math.min(ch / VH, cw / 600);
   W = cw / scale;
-  // na výšku necháme dole místo na ovládání
-  offY = Math.max(0, (ch - H * scale) * 0.55);
-  scale *= d; offY *= d;
+  offY = Math.max(0, (ch - VH * scale) * .4) * dpr;
+  scale *= dpr;
 }
 addEventListener('resize', resize); resize();
 
-// ---------- zvuk ----------
+// ================= ÚROVNĚ (souřadnice v dlaždicích) =================
+// ground [od, do, řada]  plat [x, řada, délka]  move [x, řada, délka, dx, dy, perioda]
+// spikes [x, řada, délka]  bones [x, řada, počet]  foes [typ, x, řada]  dig [x, řada]
+const LEVELS = [
+ { name:'Park za domem', theme:'park', len:96,
+   intro:['Straka ukradla klíč od domu!','Max se vydává za ní. Nejdřív přes park.'],
+   ground:[[0,14,10],[17,27,10],[27,31,8],[34,46,10],[50,60,10],[60,64,8],[64,68,6],[72,96,10]],
+   plat:[[8,7,3],[20,7,4],[40,7,3],[43,5,3],[54,7,3],[78,7,4],[84,5,3]],
+   move:[[69,8,2,1,0,3]],
+   spikes:[[43,10,2],[80,10,2]],
+   bones:[[8,6,3],[15,7,2],[21,6,3],[28,7,3],[44,4,2],[47,7,3],[65,5,3],[79,6,3],[85,4,2]],
+   foes:[['s',12,10],['s',24,10],['h',39,10],['s',56,10],['h',76,10],['s',88,10]],
+   dig:[[5,10],[41,7],[86,5]], checks:[36,73] },
+ { name:'Šeptající les', theme:'forest', len:112,
+   intro:['Straka zmizela v lese.','Říká se, že tu někde leží kouzelný obojek…'],
+   ground:[[0,12,10],[16,22,9],[26,30,8],[34,48,10],[60,70,10],[70,74,8],[90,97,10],[103,112,10]],
+   plat:[[13,7,2],[38,7,3],[42,5,3],[52,8,2],[56,7,2],[65,7,3],[77,8,2],[86,8,2],[98,8,2],[101,7,2]],
+   move:[[49,9,2,2,0,3.5],[80,8,3,3,0,5]],
+   spikes:[[45,10,2],[65,10,3]],
+   bones:[[13,6,2],[23,7,3],[31,6,3],[43,4,2],[52,7,2],[56,6,2],[72,6,2],[81,6,3],[99,6,4]],
+   foes:[['s',8,10],['c',24,6],['h',41,10],['c',54,4],['s',63,10],['c',84,5],['h',93,10],['s',107,10]],
+   dig:[[28,8],[43,5],[95,10]], checks:[36,61,91], collar:[62,9] },
+ { name:'Stračí jeskyně', theme:'cave', len:104,
+   intro:['Kouzelný obojek dal Maxovi dvojitý skok.','V jeskyni čeká straka. Získej klíč zpět!'],
+   ground:[[0,10,10],[16,22,10],[22,25,6],[31,36,9],[43,50,10],[58,62,8],[68,76,10],[82,104,10]],
+   plat:[[12,8,2],[27,6,2],[39,7,2],[46,6,3],[53,8,2],[64,6,2],[86,7,3],[96,7,3]],
+   move:[[77,9,2,3,0,4]],
+   spikes:[[19,10,2],[47,10,2],[72,10,2]],
+   bones:[[12,6,2],[27,4,2],[38,5,3],[46,5,3],[53,6,3],[64,4,2],[78,7,3]],
+   foes:[['h',8,10],['c',29,5],['s',34,9],['c',41,4],['h',60,8],['c',66,4],['s',74,10]],
+   dig:[[24,6],[47,6],[70,10]], checks:[32,69,83], boss:[93,4] },
+];
+
+// ================= zvuk a ovládání =================
 let ac;
-function tone(f1, f2, dur, type='square', vol=.08, delay=0){
+function tone(f1, f2, dur, type='square', vol=.07, delay=0){
   if(!ac) return;
-  const t = ac.currentTime + delay, o = ac.createOscillator(), a = ac.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(f1, t);
-  o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-  a.gain.setValueAtTime(vol, t);
-  a.gain.exponentialRampToValueAtTime(.001, t + dur);
-  o.connect(a).connect(ac.destination);
-  o.start(t); o.stop(t + dur);
+  const t0 = ac.currentTime + delay, o = ac.createOscillator(), a = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t0); o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+  a.gain.setValueAtTime(vol, t0); a.gain.exponentialRampToValueAtTime(.001, t0 + dur);
+  o.connect(a).connect(ac.destination); o.start(t0); o.stop(t0 + dur);
 }
 const sfx = {
-  bark(){ tone(420,160,.12,'sawtooth',.15); tone(380,140,.12,'sawtooth',.15,.15); },
-  jump(){ tone(250,500,.15,'triangle'); },
-  catch(){ tone(600,900,.1); tone(900,1300,.12,'square',.08,.08); },
-  score(){ [523,659,784,1047].forEach((f,i)=>tone(f,f,.12,'triangle',.12,i*.08)); },
-  trip(){ tone(180,60,.3,'sawtooth',.1); },
-  throw(){ tone(300,700,.25,'sine',.1); },
-  bone(){ tone(700,1400,.18,'triangle',.1); }
+  bark(){ tone(420,160,.12,'sawtooth',.14); tone(380,140,.12,'sawtooth',.14,.14); },
+  jump(){ tone(250,520,.14,'triangle'); },
+  bone(){ tone(800,1300,.09,'triangle'); },
+  stomp(){ tone(300,80,.15,'square',.1); },
+  hurt(){ tone(200,60,.35,'sawtooth',.12); },
+  dig(){ tone(120,90,.06,'sawtooth',.06); },
+  win(){ [523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.14,'triangle',.11,i*.09)); }
 };
-
-// ---------- ovládání ----------
 const keys = {}, pressed = {};
-const MAP = {ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump',KeyX:'bark',KeyB:'bark',KeyP:'pause',Escape:'pause',Enter:'start'};
-function press(k){
+const MAP = {ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump',ArrowDown:'down',KeyS:'down',KeyX:'bark',KeyB:'bark',KeyP:'pause',Escape:'pause',Enter:'start'};
+function audio(){
   ac = ac || (window.AudioContext ? new AudioContext() : null);
   if(ac && ac.state === 'suspended') ac.resume();
-  if(!keys[k]) pressed[k] = true;
-  keys[k] = true;
 }
+function press(k){ audio(); if(!keys[k]) pressed[k] = true; keys[k] = true; }
 addEventListener('keydown', e => { const k = MAP[e.code]; if(k){ e.preventDefault(); press(k); } });
 addEventListener('keyup', e => { const k = MAP[e.code]; if(k) keys[k] = false; });
-addEventListener('blur', () => { for(const k in keys) keys[k] = false; if(state === 'play') state = 'pause'; });
-cv.addEventListener('pointerdown', () => { if(state !== 'play'){ press('start'); keys.start = false; } });
+addEventListener('blur', () => { for(const k in keys) keys[k] = false; if(state === 'play') go('pause'); });
+const tap = () => { audio(); pressed.start = true; };
+cv.addEventListener('pointerdown', () => { if(state !== 'play') tap(); });
 document.querySelectorAll('#touch button').forEach(b => {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); if(state !== 'play') press('start'), keys.start = false; else press(k); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); state !== 'play' ? tap() : press(k); });
   ['pointerup','pointercancel','pointerleave'].forEach(n => b.addEventListener(n, () => keys[k] = false));
 });
 
-// ---------- stav ----------
-let state = 'menu', score, time, level, dog, ball, logs, puddles, bones, squirrel, parts, texts, cam = 0, wait, t = 0, best = 0, overAt = 0;
-try { best = +localStorage.getItem('zlaty-aport-best') || 0; } catch(e){}
-const rnd = (a,b) => a + Math.random() * (b - a);
+// ================= stav =================
+let state = 'title', stateAt = 0, t = 0, li = 0, L, dog, foes, bones, digs, boss, key, collar, parts = [], texts = [], cam = 0, check;
+let boneCount = 0, medals = 0, atStart = {boneCount:0, medals:0}, deaths = 0;
+const go = s => { state = s; stateAt = t; };
 
-function reset(){
-  score = 0; time = ROUND_TIME; level = 1; cam = 0; parts = []; texts = [];
-  dog = {x:HOME+70, y:GROUND, vx:0, vy:0, dir:1, run:0, stun:0, boost:0, barkT:0, has:false, wet:0};
-  newRound();
+function load(i){
+  li = i; const d = LEVELS[i];
+  atStart = {boneCount, medals};
+  L = {...d, solids: d.ground.map(([a,b,r]) => ({x:a*T, y:r*T, w:(b-a)*T, h:H-r*T+300})),
+       plats: d.plat.map(([x,r,n]) => ({x:x*T, y:r*T, w:n*T})),
+       movers: d.move.map(([x,r,n,dx,dy,per]) => ({x0:x*T, y0:r*T, w:n*T, dx:dx*T, dy:dy*T, per})),
+       spikes: d.spikes.map(([x,r,n]) => ({x:x*T, y:r*T, w:n*T}))};
+  bones = d.bones.flatMap(([x,r,n]) => Array.from({length:n}, (_,k) => ({x:(x+k)*T+20, y:r*T+20})));
+  foes = d.foes.map(([type,x,r]) => ({type, x:x*T, y:r*T, x0:x*T, y0:r*T, vx:-(type==='s'?70:type==='h'?40:60), stun:0, dead:0}));
+  digs = d.dig.map(([x,r]) => ({x:x*T+20, y:r*T, p:0, done:false}));
+  boss = d.boss ? {x:d.boss[0]*T, y:d.boss[1]*T, hp:3, mode:'fly', timer:3, hit:0, vx:0, vy:0} : null;
+  collar = d.collar ? {x:d.collar[0]*T+20, y:d.collar[1]*T+10} : null;
+  key = null; parts = []; texts = [];
+  check = {x:60, y:d.ground[0][2]*T};
+  dog = null; spawn();
 }
-const reach = () => Math.min(700 + level * 170, 2200);
-
-function newRound(){
-  ball = {x:HOME+10, y:GROUND-90, vx:0, vy:0, mode:'held', r:10};
-  wait = 1.0; squirrel = null;
-  logs = []; puddles = []; bones = [];
-  const end = HOME + reach();
-  for(let x = HOME + 330; x < end; x += rnd(230, 380)){
-    if(level > 1 && Math.random() < .35) puddles.push({x, w:rnd(70,120)});
-    else logs.push({x, hit:false});
-    if(Math.random() < .4) bones.push({x:x + rnd(90,150), y:GROUND - rnd(30,120)});
-  }
+function spawn(){
+  // dvojitý skok: ve 3. úrovni vždy, ve 2. po nalezení obojku
+  const dbl = li >= 2 || !!dog?.dbl;
+  dog = {x:check.x, y:check.y, vx:0, vy:0, dir:1, ground:true, coyote:0, buffer:0, jumps:0, hp:3, inv:1.5, bark:0, run:0, dbl, ride:-1};
+  cam = Math.max(0, dog.x - W * .4);
 }
+function newGame(){ boneCount = medals = deaths = 0; load(0); go('story'); }
 
-function throwBall(){
-  const flight = 1.35 + level * .04, target = reach() * rnd(.75, 1);
-  Object.assign(ball, {x:HOME+15, y:GROUND-100, mode:'air', vx:target / flight, vy:-520});
-  // gravitace tak, aby míček dopadl na zem přibližně za dobu letu
-  ball.gy = 2 * (520 * flight + 90) / (flight * flight);
-  if(level >= 2) squirrel = {x:HOME + target + 420, vx:0, mode:'wait', delay:rnd(1.6, 2.4), has:false, run:0};
-  sfx.throw();
-}
-
-function say(x, y, s, color='#fff'){ texts.push({x, y, s, color, life:1.1}); }
+function say(x, y, s, color='#fff'){ texts.push({x, y, s, color, life:1.4}); }
 function burst(x, y, color, n=10){
-  for(let i=0;i<n;i++) parts.push({x, y, vx:rnd(-130,130), vy:rnd(-220,-40), life:rnd(.4,.8), color, r:rnd(2,4)});
+  for(let i=0;i<n;i++) parts.push({x, y, vx:(Math.random()-.5)*260, vy:-Math.random()*220-30, life:.4+Math.random()*.4, color, r:2+Math.random()*3});
+}
+
+const moverPos = (m, time) => { const k = (1 - Math.cos(time / m.per * Math.PI * 2)) / 2; return {x:m.x0 + m.dx*k, y:m.y0 + m.dy*k, w:m.w}; };
+
+// fyzika psa (bez nepřátel); inp = {dir, jump (stisk), hold (drží skok)}
+function move(d, inp, dt, time, level){
+  if(d.ride >= 0){ const m = level.movers[d.ride], a = moverPos(m, time - dt), b = moverPos(m, time); d.x += b.x - a.x; d.y = b.y; }
+  if(inp.dir) d.dir = inp.dir;
+  d.vx += (inp.dir * 260 - d.vx) * Math.min(1, dt * 12);
+  d.coyote = d.ground ? .1 : d.coyote - dt;
+  d.buffer = inp.jump ? .12 : d.buffer - dt;
+  let jumped = false;
+  if(d.buffer > 0){
+    if(d.coyote > 0){ d.vy = -730; d.coyote = 0; d.buffer = 0; d.jumps = 1; jumped = true; }
+    else if(d.dbl && d.jumps < 2){ d.vy = -640; d.buffer = 0; d.jumps = 2; jumped = true; }
+  }
+  if(!inp.hold && d.vy < -300) d.vy = -300;
+  d.vy = Math.min(900, d.vy + GRAV * dt);
+  // vodorovně
+  d.x = Math.max(PW/2, Math.min(level.len*T - PW/2, d.x + d.vx * dt));
+  for(const s of level.solids)
+    if(d.x + PW/2 > s.x && d.x - PW/2 < s.x + s.w && d.y > s.y + .5){
+      d.x = d.x < s.x + s.w/2 ? s.x - PW/2 : s.x + s.w + PW/2; d.vx = 0;
+    }
+  // svisle
+  const prev = d.y; d.y += d.vy * dt; d.ground = false; d.ride = -1;
+  const land = (s, ride) => {
+    if(d.vy >= 0 && d.x + PW/2 > s.x && d.x - PW/2 < s.x + s.w && prev <= s.y + (ride >= 0 ? 8 : .5) && d.y >= s.y){
+      d.y = s.y; d.vy = 0; d.ground = true; d.jumps = 0; d.ride = ride;
+    }
+  };
+  level.solids.forEach(s => land(s, -1));
+  level.plats.forEach(s => land(s, -1));
+  level.movers.forEach((m, i) => land(moverPos(m, time), i));
+  if(!d.ground && d.jumps === 0 && d.coyote <= 0) d.jumps = 1;
+  return jumped;
+}
+const onSpikes = (d, level) => level.spikes.some(s => d.x + PW/2 - 6 > s.x && d.x - PW/2 + 6 < s.x + s.w && d.y > s.y - 14 && d.y <= s.y + 2);
+
+function hurt(fall){
+  if(dog.inv > 0 && !fall) return;
+  dog.hp--; sfx.hurt(); burst(dog.x, dog.y - 20, '#ff8a80');
+  if(dog.hp <= 0){
+    deaths++;
+    if(boss && boss.hp > 0) Object.assign(boss, {hp:3, mode:'fly', timer:3, x:L.boss[0]*T, y:L.boss[1]*T});
+    spawn(); say(dog.x, dog.y - 80, 'Zkusíme to znovu!', '#ffe066'); return;
+  }
+  dog.inv = 1.5;
+  if(fall){ const hp = dog.hp; spawn(); dog.hp = hp; }
+  else { dog.vy = -420; dog.vx = -dog.dir * 320; }
 }
 
 function update(dt){
   t += dt;
-  if(pressed.pause && (state === 'play' || state === 'pause')) state = state === 'play' ? 'pause' : 'play';
-  else if(state === 'pause' && pressed.start) state = 'play';
-  else if(state === 'menu' && (pressed.start || pressed.jump)){ reset(); state = 'play'; }
-  else if(state === 'over' && (pressed.start || pressed.jump) && t - overAt > .8){ reset(); state = 'play'; }
+  const ok = pressed.start || pressed.jump;
+  if(pressed.pause && (state === 'play' || state === 'pause')) go(state === 'play' ? 'pause' : 'play');
   else if(state === 'play') step(dt);
+  else if(ok && state === 'pause') go('play');
+  else if(ok && t - stateAt > .5){
+    if(state === 'title') newGame();
+    else if(state === 'story') go('play');
+    else if(state === 'clear'){ load(li + 1); go('story'); }
+    else if(state === 'end') newGame();
+  }
   for(const k in pressed) delete pressed[k];
 }
 
 function step(dt){
-  time -= dt;
-  if(time <= 0){
-    time = 0; state = 'over'; overAt = t;
-    if(score > best){ best = score; try { localStorage.setItem('zlaty-aport-best', best); } catch(e){} }
-    return;
-  }
-  if(wait > 0){ wait -= dt; if(wait <= 0 && ball.mode === 'held') throwBall(); }
+  dog.inv -= dt; dog.bark -= dt;
+  const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if(move(dog, {dir, jump:pressed.jump, hold:keys.jump}, dt, t, L)){ sfx.jump(); if(dog.jumps === 2) burst(dog.x, dog.y, '#fff', 8); }
+  dog.run += Math.abs(dog.vx) * dt * .06;
+  if(dog.y > H + 80) return hurt(true);
+  if(onSpikes(dog, L)) hurt();
 
-  // pes
-  dog.stun = Math.max(0, dog.stun - dt);
-  dog.boost = Math.max(0, dog.boost - dt);
-  dog.barkT = Math.max(0, dog.barkT - dt);
-  const onGround = dog.y >= GROUND;
-  const inPuddle = onGround && puddles.some(p => Math.abs(dog.x - p.x) < p.w/2);
-  let max = dog.boost > 0 ? 500 : 340;
-  if(inPuddle) max *= .45;
-  let dir = dog.stun > 0 ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-  if(dir) dog.dir = dir;
-  dog.vx += (dir * max - dog.vx) * Math.min(1, dt * 9);
-  if(pressed.jump && onGround && dog.stun <= 0){ dog.vy = -620; sfx.jump(); }
-  dog.vy += 1700 * dt;
-  dog.y = Math.min(GROUND, dog.y + dog.vy * dt);
-  if(dog.y >= GROUND) dog.vy = 0;
-  dog.x = Math.max(HOME + 40, Math.min(HOME + reach() + 500, dog.x + dog.vx * dt));
-  dog.run += Math.abs(dog.vx) * dt * .045;
-  if(inPuddle && Math.abs(dog.vx) > 40 && Math.random() < dt * 25) burst(dog.x, GROUND - 4, '#bfe6ff', 2);
-
-  if(pressed.bark && dog.barkT <= 0){
-    dog.barkT = .5; sfx.bark();
-    say(dog.x + dog.dir * 60, dog.y - 80, 'HAF!', '#ffe066');
-    const s = squirrel;
-    if(s && s.mode !== 'flee' && s.mode !== 'wait' && Math.abs(s.x - dog.x) < 280){
-      if(s.has){ s.has = false; ball.mode = 'ground'; ball.x = s.x; ball.y = GROUND - ball.r; ball.vx = ball.vy = 0; }
-      s.mode = 'flee'; score += 5; say(s.x, GROUND - 60, '+5');
+  // kontrolní body = psí boudy
+  for(const c of L.checks){
+    const cx = c*T + 20;
+    if(cx > check.x && Math.abs(dog.x - cx) < 30 && dog.ground){
+      check = {x:cx, y:dog.y}; dog.hp = 3; sfx.win(); say(cx, dog.y - 90, 'Uloženo! Zdraví doplněno', '#d7f25a');
     }
   }
-
-  // klády
-  for(const l of logs){
-    const near = Math.abs(dog.x - l.x) < 34 && dog.y > GROUND - 26;
-    if(near && !l.hit && Math.abs(dog.vx) > 60){
-      l.hit = true; dog.stun = .7; dog.vx *= -.35; sfx.trip();
-      say(dog.x, dog.y - 80, 'Au!', '#ff8a80');
-      if(dog.has){ dog.has = false; Object.assign(ball, {mode:'air', x:dog.x, y:dog.y-50, vx:-dog.vx, vy:-300, gy:900}); }
-    }
-    if(!near && Math.abs(dog.x - l.x) > 50) l.hit = false;
-  }
-  // kosti
   bones = bones.filter(b => {
-    if(Math.abs(dog.x - b.x) < 45 && Math.abs(dog.y - 30 - b.y) < 45){
-      dog.boost = 4; score += 2; sfx.bone(); say(b.x, b.y - 10, 'Turbo! +2', '#ffe066'); return false;
-    }
+    if(Math.abs(b.x - dog.x) < 28 && Math.abs(b.y - (dog.y - 20)) < 32){ boneCount++; sfx.bone(); burst(b.x, b.y, '#fff8e7', 4); return false; }
     return true;
   });
-
-  // míček
-  const mx = dog.x + dog.dir * 48, my = dog.y - 52;
-  if(ball.mode === 'air'){
-    ball.vy += ball.gy * dt;
-    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
-    if(ball.x < HOME + 40){ ball.x = HOME + 40; ball.vx = Math.abs(ball.vx); }
-    if(ball.y > GROUND - ball.r){
-      ball.y = GROUND - ball.r; ball.vy *= -.45; ball.vx *= .4;
-      if(Math.abs(ball.vy) < 70){ ball.mode = 'ground'; ball.vx = ball.vy = 0; }
+  // hrabání
+  for(const h of digs){
+    if(h.done || Math.abs(h.x - dog.x) > 30 || Math.abs(h.y - dog.y) > 4) continue;
+    if(keys.down && dog.ground){
+      h.p += dt;
+      if(Math.random() < dt*30){ burst(h.x, h.y - 4, '#8b5a2b', 2); sfx.dig(); }
+      if(h.p > .8){ h.done = true; medals++; sfx.win(); say(h.x, h.y - 80, 'Zlatá medaile!', '#ffd54a'); burst(h.x, h.y - 20, '#ffd54a', 20); }
     }
   }
-  if((ball.mode === 'air' || ball.mode === 'ground') && dog.stun <= 0 && Math.hypot(ball.x - mx, ball.y - (ball.mode === 'ground' ? GROUND - 10 : my)) < (ball.mode === 'ground' ? 55 : 36)){
-    const inAir = ball.mode === 'air' && ball.y < GROUND - 45;
-    ball.mode = 'mouth'; dog.has = true; sfx.catch(); burst(mx, my, '#d7f25a');
-    if(inAir && !ball.bonus){ ball.bonus = true; score += 10; say(mx, my - 30, 'Chyceno ve vzduchu! +10', '#d7f25a'); }
+  if(collar && Math.hypot(collar.x - dog.x, collar.y - dog.y + 15) < 40){
+    collar = null; dog.dbl = true; sfx.win(); say(dog.x, dog.y - 100, 'Kouzelný obojek!', '#d7f25a'); say(dog.x, dog.y - 75, 'Skoč ještě jednou ve vzduchu', '#d7f25a');
   }
-  if(ball.mode === 'mouth'){ ball.x = mx; ball.y = my + 8; }
-
-  // veverka
-  const s = squirrel;
-  if(s){
-    s.run += dt * 14;
-    if(s.mode === 'wait'){ s.delay -= dt; if(s.delay <= 0) s.mode = 'hunt'; }
-    else if(s.mode === 'hunt'){
-      const sp = Math.min(130 + level * 18, 300);
-      s.vx = Math.sign(ball.x - s.x) * sp; s.x += s.vx * dt;
-      if(ball.mode === 'ground' && Math.abs(s.x - ball.x) < 16){ s.has = true; ball.mode = 'stolen'; s.mode = 'carry'; say(s.x, GROUND - 60, 'Hej!', '#ff8a80'); }
-    } else if(s.mode === 'carry'){
-      s.vx = 150 + level * 10; s.x += s.vx * dt;
-      ball.x = s.x + 14; ball.y = GROUND - 18;
-      if(s.x > HOME + reach() + 550){ say(dog.x, GROUND - 120, 'Veverka utekla s míčkem!', '#ff8a80'); newRound(); }
-    } else { s.vx = 420; s.x += s.vx * dt; if(s.x > cam + W + 80) squirrel = null; }
+  // štěkot
+  if(pressed.bark && dog.bark <= 0){
+    dog.bark = .7; sfx.bark(); say(dog.x + dog.dir*60, dog.y - 55, 'HAF!', '#ffe066');
+    for(const f of foes) if(!f.dead && Math.hypot(f.x - dog.x, f.y - dog.y) < 140) f.stun = 3;
+    if(boss && boss.mode === 'dive' && Math.hypot(boss.x - dog.x, boss.y - dog.y) < 170){ boss.mode = 'down'; boss.timer = 2.5; boss.y = 10*T - 18; say(boss.x, boss.y - 40, 'Omráčená!', '#d7f25a'); }
   }
-
-  // odevzdání
-  if(dog.has && dog.x < HOME + 85){
-    const pts = 20 + level * 5;
-    score += pts; time = Math.min(99, time + 7); sfx.score();
-    say(HOME + 40, GROUND - 160, `Hodný pes! +${pts}  (+7 s)`, '#ffe066');
-    burst(HOME + 30, GROUND - 100, '#ff6f91', 18);
-    dog.has = false; level++; newRound();
+  // nepřátelé
+  for(const f of foes){
+    if(f.dead){ f.dead += dt; f.y += 300*dt; continue; }
+    f.stun = Math.max(0, f.stun - dt);
+    if(!f.stun){
+      f.x += f.vx * dt;
+      if(f.type === 'c'){
+        f.y = f.y0 + Math.sin(t*2.5 + f.x0) * 45;
+        if(Math.abs(f.x - f.x0) > 110) f.vx = -Math.sign(f.x - f.x0) * Math.abs(f.vx);
+      } else {
+        const ahead = f.x + Math.sign(f.vx) * 18;
+        const floor = L.solids.some(s => ahead > s.x && ahead < s.x + s.w && s.y === f.y0);
+        if(!floor) f.vx = -f.vx;
+        else if(Math.abs(f.x - f.x0) > 120) f.vx = -Math.sign(f.x - f.x0) * Math.abs(f.vx);
+      }
+    }
+    const h = f.type === 'c' ? 24 : 28;
+    if(Math.abs(f.x - dog.x) < 28 && dog.y > f.y - h && dog.y - PH < f.y){
+      const stomp = dog.vy > 60 && dog.y < f.y - h + 18;
+      if(stomp && (f.type !== 'h' || f.stun)){ f.dead = .001; dog.vy = keys.jump ? -600 : -420; dog.jumps = 1; sfx.stomp(); burst(f.x, f.y - 15, '#fff'); }
+      else if(!f.stun) hurt();
+    }
   }
+  foes = foes.filter(f => f.dead < 1.5);
+  if(boss) stepBoss(dt);
+  if(key){
+    key.vy += 900*dt; key.y = Math.min(10*T - 14, key.y + key.vy*dt);
+    if(Math.hypot(key.x - dog.x, key.y - dog.y + 18) < 36){ sfx.win(); go('end'); }
+  }
+  // konec úrovně
+  if(!L.boss && dog.x > (L.len - 3)*T && dog.ground){ sfx.win(); go('clear'); }
 
-  cam += (Math.max(0, dog.x - W * (dog.dir > 0 ? .35 : .65)) - cam) * Math.min(1, dt * 4);
-  for(const p of parts){ p.life -= dt; p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  cam += (Math.max(0, Math.min(L.len*T - W, dog.x - W*(dog.dir > 0 ? .4 : .6))) - cam) * Math.min(1, dt*5);
+  for(const p of parts){ p.life -= dt; p.vy += 600*dt; p.x += p.vx*dt; p.y += p.vy*dt; }
   parts = parts.filter(p => p.life > 0);
-  for(const x of texts){ x.life -= dt; x.y -= 30 * dt; }
+  for(const x of texts){ x.life -= dt; x.y -= 24*dt; }
   texts = texts.filter(x => x.life > 0);
 }
 
-// ---------- kreslení ----------
-function ell(x, y, rx, ry, color, rot=0){ g.fillStyle = color; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 7); g.fill(); }
-function line(pts, color, w){
-  g.strokeStyle = color; g.lineWidth = w; g.lineCap = g.lineJoin = 'round';
-  g.beginPath(); g.moveTo(pts[0], pts[1]);
-  for(let i=2;i<pts.length;i+=2) g.lineTo(pts[i], pts[i+1]);
-  g.stroke();
-}
-
-function drawDog(x, y, dir, run, moving, air, hasBall){
-  const GOLD = '#e6ac47', DARK = '#c78a2c', LIGHT = '#f4cd7c';
-  ell(x, GROUND + 3, 42 - (GROUND - y) * .12, 6, '#0003');
-  g.save(); g.translate(x, y); g.scale(dir, 1);
-  const bob = moving && !air ? Math.abs(Math.sin(run)) * 3 : 0;
-  g.translate(0, -bob);
-  const leg = (hx, phase, color) => {
-    const a = air ? (hx > 0 ? -.8 : .8) : moving ? Math.sin(run + phase) * .7 : 0;
-    const kx = hx + Math.sin(a) * 14, ky = -30 + Math.cos(a) * 14;
-    const fx = kx + Math.sin(a * .6) * 14, fy = ky + Math.cos(a * .6) * 14;
-    line([hx, -32, kx, ky, fx, fy], color, 10);
-    ell(fx + 3, fy + 1, 7, 4.5, color);
-  };
-  leg(-22, 2.6, DARK); leg(18, .9, DARK);
-  // ocas
-  const wag = Math.sin(t * (moving ? 10 : 16)) * 7;
-  g.strokeStyle = GOLD; g.lineWidth = 11; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(-30, -42); g.quadraticCurveTo(-48, -44, -52, -60 + wag); g.stroke();
-  // tělo
-  ell(-3, -38, 34, 19, GOLD);
-  ell(17, -39, 19, 21, GOLD);
-  ell(0, -28, 24, 8, LIGHT);
-  leg(-18, 3.6, GOLD); leg(23, 0, GOLD);
-  // krk a hlava
-  line([20, -44, 32, -60], GOLD, 24);
-  line([21, -47, 34, -48], '#d6362f', 5);
-  ell(30, -44, 4, 4, '#ffd54a');
-  ell(35, -65, 18, 16, GOLD);
-  ell(48, -60, 13, 9, LIGHT);
-  if(!hasBall && !air){ ell(46, -50, 4, 6 + Math.sin(t*9), '#ef7d8e', -.2); }
-  ell(60, -63, 4.5, 4, '#2a1d14');
-  ell(41, -70, 3, 3.4, '#2a1d14'); ell(42, -71, 1, 1, '#fff');
-  line([37, -76, 45, -76], DARK, 2);
-  ell(25, -62, 8, 15, DARK, .3 + (moving ? Math.sin(run) * .15 : 0));
-  g.restore();
-}
-
-function drawBall(x, y){
-  ell(x, y, 10, 10, '#c8e63c');
-  g.strokeStyle = '#fff'; g.lineWidth = 1.8;
-  g.beginPath(); g.arc(x - 11, y, 9, -.8, .8); g.stroke();
-  g.beginPath(); g.arc(x + 11, y, 9, 2.34, 3.94); g.stroke();
-}
-
-function drawOwner(x){
-  ell(x, GROUND + 3, 26, 5, '#0003');
-  line([x-9, GROUND-4, x-5, GROUND-55], '#34507a', 12);
-  line([x+11, GROUND-4, x+5, GROUND-55], '#34507a', 12);
-  line([x, GROUND-58, x, GROUND-100], '#d9534f', 28);
-  ell(x, GROUND-126, 15, 16, '#f1c29b');
-  ell(x-2, GROUND-137, 17, 9, '#6b4226');
-  ell(x+7, GROUND-126, 2, 2.5, '#222');
-  const hand = ball.mode === 'held' ? [x+22, GROUND-108 - Math.sin(t*8)*6] : [x+26, GROUND-75];
-  line([x+4, GROUND-95, ...hand], '#f1c29b', 8);
-}
-
-function drawSquirrel(s){
-  const d = s.vx < 0 ? -1 : 1, hop = Math.abs(Math.sin(s.run)) * 8;
-  g.save(); g.translate(s.x, GROUND - hop); g.scale(d, 1);
-  ell(-18, -24, 10, 20, '#a0522d', -.5);
-  ell(0, -12, 14, 10, '#b9652f'); ell(12, -22, 8, 8, '#b9652f');
-  ell(10, -31, 2.5, 5, '#8a4520'); ell(15, -23, 1.8, 1.8, '#111');
-  g.restore();
-}
-
-function hills(color, base, amp, par, step){
-  g.fillStyle = color; g.beginPath(); g.moveTo(0, GROUND);
-  for(let x = 0; x <= W + step; x += 12){
-    const wx = x + cam * par;
-    g.lineTo(x, base - Math.sin(wx / step) * amp - Math.sin(wx / (step * .43)) * amp * .4);
+function stepBoss(dt){
+  const b = boss, floor = 10*T;
+  if(b.hp <= 0 || dog.x < 83*T) return;
+  b.timer -= dt; b.hit -= dt;
+  if(b.mode === 'fly'){
+    const tx = (93 + Math.sin(t*(.9 + (3-b.hp)*.25)) * 8) * T;
+    b.x += (tx - b.x) * 2 * dt; b.y += (130 - b.y) * Math.min(1, dt*3);
+    if(b.timer <= 0){ b.mode = 'aim'; b.timer = .7; say(b.x, b.y - 36, '!', '#ff8a80'); }
+  } else if(b.mode === 'aim'){
+    if(b.timer <= 0){
+      const time = .75 - (3-b.hp)*.08;
+      b.mode = 'dive'; b.vx = (dog.x - b.x)/time; b.vy = (floor - 18 - b.y)/time;
+    }
+  } else if(b.mode === 'dive'){
+    b.x += b.vx*dt; b.y += b.vy*dt;
+    if(b.y >= floor - 18){ b.y = floor - 18; b.mode = 'down'; b.timer = 1.3; burst(b.x, floor, '#aaa', 8); }
+  } else if(b.timer <= 0){ b.mode = 'fly'; b.timer = 2.5; }
+  if(Math.abs(b.x - dog.x) < 40 && dog.y > b.y - 22 && dog.y - PH < b.y + 18){
+    if(dog.vy > 60 && dog.y < b.y + 4 && b.hit <= 0){
+      b.hp--; b.hit = 1; dog.vy = -600; dog.jumps = 1; sfx.stomp(); burst(b.x, b.y, '#fff', 20);
+      b.mode = 'fly'; b.timer = 2.8;
+      if(b.hp <= 0){ key = {x:b.x, y:b.y, vy:-300}; say(b.x, b.y - 40, 'Klíč!', '#ffd54a'); sfx.win(); }
+    } else if(b.hit <= 0 && b.mode === 'dive') hurt();
   }
-  g.lineTo(W, GROUND); g.fill();
 }
 
+// ================= kreslení =================
+function ell(x, y, rx, ry, color, rot=0){ g.fillStyle = color; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 7); g.fill(); }
+function poly(color, ...p){ g.fillStyle = color; g.beginPath(); g.moveTo(p[0], p[1]); for(let i=2;i<p.length;i+=2) g.lineTo(p[i], p[i+1]); g.fill(); }
+function line(color, w, ...p){ g.strokeStyle = color; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(p[0], p[1]); for(let i=2;i<p.length;i+=2) g.lineTo(p[i], p[i+1]); g.stroke(); }
+function rect(color, x, y, w, h){ g.fillStyle = color; g.fillRect(x, y, w, h); }
 function txt(s, x, y, size, color='#fff', align='center'){
   g.font = `800 ${size}px system-ui,sans-serif`; g.textAlign = align; g.textBaseline = 'middle';
-  g.lineJoin = 'round'; g.lineWidth = size / 5; g.strokeStyle = '#1d2b36cc';
+  g.lineJoin = 'round'; g.lineWidth = size/5; g.strokeStyle = '#1d2b36cc';
   g.strokeText(s, x, y); g.fillStyle = color; g.fillText(s, x, y);
 }
 
-function draw(){
-  g.setTransform(1,0,0,1,0,0);
-  const sky = g.createLinearGradient(0, 0, 0, cv.height);
-  sky.addColorStop(0, '#6fb8ee'); sky.addColorStop(1, '#d8f1fb');
-  g.fillStyle = sky; g.fillRect(0, 0, cv.width, cv.height);
-  g.fillStyle = '#4f9a3c'; g.fillRect(0, offY + GROUND * scale, cv.width, cv.height);
-  g.setTransform(scale, 0, 0, scale, 0, offY);
-
-  ell(W - 70, 70, 30, 30, '#ffe680');
-  for(let i=0;i<6;i++){
-    const span = W + 200, x = ((i * 270 - cam * .1 + t * 8) % span + span) % span - 100, y = 50 + (i * 47) % 90;
-    ell(x, y, 38, 15, '#fffc'); ell(x+22, y-9, 24, 16, '#fffc'); ell(x-20, y-5, 20, 12, '#fffc');
-  }
-  hills('#a9d38a', 290, 30, .2, 130);
-  hills('#83bf63', 330, 18, .45, 90);
-
-  g.save(); g.translate(-cam, 0);
-  const first = Math.floor(cam / 310) - 1;
-  for(let i = first; i < first + W / 310 + 3; i++){
-    const x = i * 310 + (i * 97 % 120);
-    line([x, GROUND, x, GROUND - 80], '#7a5232', 14);
-    ell(x, GROUND - 105, 42, 40, '#3f8a3a'); ell(x - 26, GROUND - 85, 26, 24, '#4a9a42'); ell(x + 27, GROUND - 88, 28, 25, '#4a9a42');
-  }
-  g.fillStyle = '#62b446'; g.fillRect(cam, GROUND, W, 14);
-  for(let x = Math.floor(cam / 37) * 37; x < cam + W; x += 37){
-    line([x, GROUND+2, x+3, GROUND-6], '#62b446', 3);
-    if(x % 5 === 0){ ell(x, GROUND + 30 + x % 23, 4, 4, '#fff'); ell(x, GROUND + 30 + x % 23, 1.5, 1.5, '#ffc107'); }
-  }
-  for(const p of puddles){ ell(p.x, GROUND + 6, p.w/2, 8, '#5aa9e6'); ell(p.x - p.w*.12, GROUND + 4, p.w*.18, 2.5, '#cdeaff'); }
-  for(const l of logs){
-    line([l.x - 14, GROUND - 13, l.x + 12, GROUND - 13], '#8b5a2b', 28);
-    ell(l.x + 14, GROUND - 13, 9, 14, '#d9a86c'); ell(l.x + 14, GROUND - 13, 4, 7, '#b07c45');
-  }
-  for(const b of bones){
-    const y = b.y + Math.sin(t * 4 + b.x) * 4;
-    line([b.x - 11, y, b.x + 11, y], '#fff8e7', 8);
-    for(const dx of [-12, 12]) for(const dy of [-4, 4]) ell(b.x + dx, y + dy, 5, 5, '#fff8e7');
-  }
-  drawOwner(HOME);
-  if(squirrel && squirrel.mode !== 'wait') drawSquirrel(squirrel);
-  drawDog(dog.x, dog.y, dog.dir, dog.run, Math.abs(dog.vx) > 25, dog.y < GROUND - 4, dog.has);
-  if(dog.stun > 0) for(let i=0;i<3;i++) txt('★', dog.x + dog.dir*35 + Math.cos(t*8+i*2.1)*22, dog.y - 92 + Math.sin(t*8+i*2.1)*7, 14, '#ffe066');
-  if(ball.mode === 'held') drawBall(HOME + 26, GROUND - 112 - Math.sin(t*8)*6);
-  else drawBall(ball.x, ball.y);
-  for(const p of parts) ell(p.x, p.y, p.r, p.r, p.color);
-  for(const x of texts) txt(x.s, x.x, x.y, 18, x.color);
+function drawDog(x, y, dir, run, moving, air, dig, dbl){
+  const GOLD = '#e6ac47', DARK = '#c78a2c', LIGHT = '#f4cd7c';
+  g.save(); g.translate(x, y); g.scale(dir * .74, .74);
+  if(dig){ g.translate(Math.sin(t*40)*2, 0); g.rotate(.18); }
+  const leg = (hx, phase, color) => {
+    const a = air ? (hx > 0 ? -.8 : .8) : dig && hx > 0 ? Math.sin(t*30 + phase) * .8 : moving ? Math.sin(run + phase) * .7 : 0;
+    const kx = hx + Math.sin(a)*14, ky = -30 + Math.cos(a)*14, fx = kx + Math.sin(a*.6)*14, fy = ky + Math.cos(a*.6)*14;
+    line(color, 10, hx, -32, kx, ky, fx, fy); ell(fx+3, fy+1, 7, 4.5, color);
+  };
+  leg(-22, 2.6, DARK); leg(18, .9, DARK);
+  const wag = Math.sin(t*(moving ? 10 : 15)) * 7;
+  g.strokeStyle = GOLD; g.lineWidth = 11; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-30,-42); g.quadraticCurveTo(-48,-44,-52,-60+wag); g.stroke();
+  ell(-3,-38,34,19,GOLD); ell(17,-39,19,21,GOLD); ell(0,-28,24,8,LIGHT);
+  leg(-18, 3.6, GOLD); leg(23, 0, GOLD);
+  line(GOLD, 24, 20,-44, 32,-60);
+  line(dbl ? '#3ddc97' : '#d6362f', 5, 21,-47, 34,-48); ell(30,-44,4,4,'#ffd54a');
+  ell(35,-65,18,16,GOLD); ell(48,-60,13,9,LIGHT);
+  if(!air) ell(46,-50,4,6+Math.sin(t*9),'#ef7d8e',-.2);
+  ell(60,-63,4.5,4,'#2a1d14'); ell(41,-70,3,3.4,'#2a1d14'); ell(42,-71,1,1,'#fff');
+  line(DARK, 2, 37,-76, 45,-76);
+  ell(25,-62,8,15,DARK, air ? .9 : .3 + (moving ? Math.sin(run)*.15 : 0));
   g.restore();
+}
 
-  // šipka k míčku / k páníčkovi
-  if(state === 'play'){
-    const target = dog.has ? HOME : ball.x, sx = target - cam;
-    if(sx < 0 || sx > W) txt(sx < 0 ? '◀ ' + (dog.has ? 'domů' : 'míček') : 'míček ▶', sx < 0 ? 55 : W - 55, 220, 18, '#ffe066');
+function drawFoe(f){
+  g.save(); g.translate(f.x, f.y); g.scale(f.vx < 0 ? -1 : 1, f.dead ? -1 : 1);
+  if(f.type === 's'){
+    if(!f.stun) g.translate(0, -Math.abs(Math.sin(t*10))*4);
+    ell(-16,-24,10,20,'#a0522d',-.5); ell(0,-12,14,10,'#b9652f'); ell(12,-22,9,9,'#b9652f');
+    ell(10,-32,3,6,'#8a4520'); ell(15,-24,2,2,'#111');
+  } else if(f.type === 'h'){
+    if(!f.stun) for(let a=-3.1;a<=0;a+=.4) line('#5b4636', 4, 0, -10, Math.cos(a)*21, -10 + Math.sin(a)*21);
+    ell(0,-10,16,f.stun?13:11,'#6d5442'); ell(14,-9,9,7,'#d9b48f'); ell(22,-9,3,3,'#222'); ell(14,-12,2,2,'#111');
+  } else {
+    const flap = f.stun ? 0 : Math.sin(t*14)*12;
+    ell(0,-12,15,10,'#39324a'); ell(12,-18,8,8,'#39324a');
+    poly('#f0a63a', 18,-20, 28,-16, 18,-14); ell(14,-20,2.5,2.5,'#fff');
+    poly('#524a6b', -8,-14, 6,-14, -6,-16-flap);
   }
+  g.restore();
+  if(f.stun && !f.dead) for(let i=0;i<3;i++) txt('★', f.x + Math.cos(t*7+i*2.1)*16, f.y - 40 + Math.sin(t*7+i*2.1)*5, 11, '#ffe066');
+}
 
-  if(state !== 'menu'){
-    txt(`Body: ${score}`, 16, 28, 22, '#fff', 'left');
-    txt(`Kolo ${level}`, W/2, 28, 20);
-    txt(`⏱ ${Math.ceil(time)}`, W - 16, 28, 22, time < 10 ? '#ff8a80' : '#fff', 'right');
-    if(dog.boost > 0){ g.fillStyle = '#ffe066'; g.fillRect(16, 46, dog.boost * 30, 7); }
+function drawMagpie(x, y, dir, down, flash){
+  if(flash && Math.floor(t*16)%2) return;
+  const flap = down ? 4 : Math.sin(t*11)*26;
+  g.save(); g.translate(x, y); g.scale(dir, 1);
+  poly('#1b2540', -22,0, -62,-12, -58,8);
+  ell(0,0,30,20,'#17171f'); ell(2,8,19,11,'#f4f4f4'); ell(24,-14,15,14,'#17171f');
+  poly('#2d5d9f', -18,-6, 12,-6, -14,-10-flap);
+  poly('#e8b63c', 36,-18, 54,-10, 36,-8); ell(28,-17,4,4,'#fff'); ell(29,-17,2,2,'#c00');
+  line('#fff', 2, 22,-24, 34,-21);
+  g.restore();
+}
+
+function drawKey(x, y){
+  g.strokeStyle = '#ffd54a'; g.lineWidth = 5; g.beginPath(); g.arc(x-8, y, 7, 0, 7); g.stroke();
+  line('#ffd54a', 5, x-1,y, x+16,y, x+16,y+7); line('#ffd54a', 4, x+9,y, x+9,y+6);
+}
+function drawBone(x, y){
+  line('#fff8e7', 6, x-8,y, x+8,y);
+  for(const dx of [-9,9]) for(const dy of [-3,3]) ell(x+dx, y+dy, 4, 4, '#fff8e7');
+}
+
+const THEMES = {
+  park:{sky:['#6fb8ee','#d8f1fb'], far:'#a9d38a', near:'#83bf63', soil:'#8a5a38', top:'#62b446', plank:'#b98550'},
+  forest:{sky:['#2f6f73','#b5dcb4'], far:'#4e8a6a', near:'#2f6b4f', soil:'#5b4030', top:'#3f8f46', plank:'#8d6540'},
+  cave:{sky:['#120f24','#3a2f55'], far:'#2b2344', near:'#221b36', soil:'#4a4358', top:'#7b7092', plank:'#8d84a6'}
+};
+
+function background(th, kind){
+  const grad = g.createLinearGradient(0,0,0,H); grad.addColorStop(0, th.sky[0]); grad.addColorStop(1, th.sky[1]);
+  rect(grad, 0, 0, W, VH);
+  if(kind === 'park'){ ell(W-80,80,30,30,'#ffe680'); for(let i=0;i<7;i++){ const span = W+240, x = ((i*260 - cam*.1 + t*7)%span+span)%span - 120, y = 55+(i*47)%90; ell(x,y,38,15,'#fffc'); ell(x+22,y-9,24,16,'#fffc'); } }
+  for(const [color, base, amp, par, step] of [[th.far,300,35,.2,130],[th.near,350,22,.4,90]]){
+    g.fillStyle = color; g.beginPath(); g.moveTo(0,VH);
+    for(let x=0;x<=W+12;x+=12){ const wx = x + cam*par; g.lineTo(x, base - Math.sin(wx/step)*amp - Math.sin(wx/(step*.43))*amp*.4); }
+    g.lineTo(W,VH); g.fill();
   }
-
-  if(state !== 'play'){
-    g.fillStyle = '#0d1b2a99'; g.fillRect(-1, -offY/scale, W + 2, cv.height/scale);
-    const touch = matchMedia('(pointer:coarse)').matches, go = touch ? 'Ťukni a hraj' : 'Stiskni Enter nebo klikni';
-    if(state === 'menu'){
-      txt('ZLATÝ APORT', W/2, 85, 48, '#ffd166');
-      txt('Přines páníčkovi míček, než vyprší čas!', W/2, 140, 18);
-      txt('Chyť ho ve vzduchu a získej bonus', W/2, 175, 16, '#d7f25a');
-      txt('Klády přeskoč  •  kosti dávají turbo', W/2, 200, 16);
-      txt('Na zlodějskou veverku zaštěkej', W/2, 225, 16);
-      txt(touch ? '◀ ▶ běh   ▲ skok   HAF štěkot' : '← → běh   mezerník skok   X štěkot   P pauza', W/2, 262, 15, '#bfe6ff');
-      txt(go, W/2, 298, 22, '#ffe066');
-    } else if(state === 'pause'){
-      txt('PAUZA', W/2, 180, 42); txt(go, W/2, 240, 20, '#ffe066');
-    } else {
-      txt('Čas vypršel!', W/2, 140, 40, '#ffd166');
-      txt(`Skóre: ${score}`, W/2, 200, 30);
-      txt(`Rekord: ${best}`, W/2, 240, 20, '#d7f25a');
-      txt(go, W/2, 310, 20, '#ffe066');
-    }
+  const par = .6, first = Math.floor(cam*par/170) - 1;
+  for(let i=first;i<first+W/170+3;i++){
+    const x = i*170 - cam*par + ((i*97)%60+60)%60, h = 90 + ((i*53)%90+90)%90;
+    if(kind === 'forest'){ rect('#1f4a38', x-7, H-h-60, 14, h+60); for(let k=0;k<3;k++) poly(k%2?'#275c42':'#1f5039', x-52+k*8, H-h-20-k*38, x, H-h-100-k*38, x+52-k*8, H-h-20-k*38); }
+    if(kind === 'cave'){ poly('#1b1530', x-30,0, x+30,0, x,h*.8); if(i%3===0){ ell(x+60,H-h-70,26,26,'#9be7ff18'); poly('#7fd4f0', x+52,H-h-60, x+60,H-h-92, x+68,H-h-60); } }
   }
 }
 
-reset();
-// rozehraná hra přežije nahrání nové verze stránky
-window.claude?.hot?.snapshot(() => ({score, time, level, playing: state === 'play' || state === 'pause'}));
-const restore = d => { if(d?.playing){ ({score, time, level} = d); newRound(); state = 'pause'; } };
+function drawWorld(){
+  const th = THEMES[L.theme];
+  background(th, L.theme);
+  g.save(); g.translate(-Math.round(cam), 0);
+  // jámy: tma a na dně voda
+  const edges = [...L.solids].sort((a,b) => a.x - b.x);
+  for(let i=1;i<edges.length;i++){
+    const x = edges[i-1].x + edges[i-1].w, w = edges[i].x - x;
+    if(w <= 0) continue;
+    const shade = g.createLinearGradient(0, 360, 0, 470); shade.addColorStop(0, '#0000'); shade.addColorStop(1, '#06101ce6');
+    rect(shade, x, 360, w, VH - 360);
+    rect(L.theme === 'cave' ? '#7a3fb0' : '#2f7fc4', x, 452, w, VH - 452);
+    for(let wx=x+6;wx<x+w-10;wx+=22) line('#bfe6ffaa', 2, wx, 456 + Math.sin(t*3+wx)*2, wx+10, 456 + Math.sin(t*3+wx)*2);
+  }
+  for(const s of L.solids){
+    rect(th.soil, s.x, s.y, s.w, s.h); rect(th.top, s.x, s.y, s.w, 12);
+    for(let x=s.x+8;x<s.x+s.w-6;x+=33){ ell(x+6, s.y+28+(x*7)%38, 5, 3.5, '#0002'); line(th.top, 3, x, s.y+2, x+3, s.y-5); }
+  }
+  for(const p of [...L.plats, ...L.movers.map(m => moverPos(m, t))]){
+    rect(th.plank, p.x, p.y, p.w, 13); rect('#0004', p.x, p.y+10, p.w, 3);
+    for(let x=p.x+T;x<p.x+p.w;x+=T) rect('#0003', x-1, p.y, 2, 13);
+  }
+  for(const s of L.spikes) for(let x=s.x;x<s.x+s.w;x+=13) poly('#cfd6dd', x, s.y, x+6.5, s.y-17, x+13, s.y);
+  for(const c of L.checks){
+    const x = c*T+20, y = L.solids.find(s => x > s.x && x < s.x+s.w)?.y ?? 10*T, on = check.x >= x;
+    rect('#b5533c', x-22, y-32, 44, 32); poly('#7d3626', x-28,y-32, x,y-56, x+28,y-32); ell(x,y-12,10,13,'#2b1a12'); rect('#2b1a12', x-10,y-12,20,12);
+    if(on){ line('#fff',3, x+20,y-44, x+20,y-72); poly('#d7f25a', x+20,y-72, x+40,y-66, x+20,y-60); }
+  }
+  for(const h of digs){
+    ell(h.x, h.y, 20, h.done ? 3 : 8, h.done ? '#0005' : '#9a6b45');
+    if(!h.done){
+      txt('✦', h.x + Math.sin(t*2)*6, h.y - 14, 12, '#ffe066');
+      if(Math.abs(h.x-dog.x)<60 && Math.abs(h.y-dog.y)<5) txt('▼ hrabat', h.x, h.y-78, 14, '#ffe066');
+      if(h.p) rect('#ffe066', h.x-20, h.y-62, 50*Math.min(.8,h.p), 6);
+    }
+  }
+  for(const b of bones) drawBone(b.x, b.y + Math.sin(t*4+b.x)*3);
+  if(collar){ const y = collar.y + Math.sin(t*3)*5; ell(collar.x, y, 24, 24, '#d7f25a33'); g.strokeStyle = '#3ddc97'; g.lineWidth = 6; g.beginPath(); g.ellipse(collar.x, y, 13, 9, 0, 0, 7); g.stroke(); ell(collar.x, y+12, 4, 4, '#ffd54a'); }
+  if(!L.boss){ const x = (L.len-2)*T; line('#eee', 5, x, 10*T, x, 10*T-120); poly('#d6362f', x,10*T-120, x+44,10*T-104, x,10*T-88); }
+  for(const f of foes) drawFoe(f);
+  if(boss && boss.hp > 0){
+    drawMagpie(boss.x, boss.y, dog.x < boss.x ? -1 : 1, boss.mode === 'down', boss.hit > 0);
+    if(boss.mode !== 'down') drawKey(boss.x, boss.y + 30);
+    if(dog.x >= 83*T) txt('♥'.repeat(boss.hp), boss.x, boss.y - 46, 16, '#ff6f91');
+  }
+  if(key) drawKey(key.x, key.y);
+  if(dog.inv <= 0 || Math.floor(t*14)%2)
+    drawDog(dog.x, dog.y, dog.dir, dog.run, Math.abs(dog.vx) > 25, !dog.ground, keys.down && dog.ground && digs.some(h => !h.done && Math.abs(h.x-dog.x) < 30), dog.dbl);
+  for(const p of parts) ell(p.x, p.y, p.r, p.r, p.color);
+  for(const x of texts) txt(x.s, x.x, x.y, 17, x.color);
+  g.restore();
+}
+
+function draw(){
+  g.setTransform(1,0,0,1,0,0); rect('#111b26', 0, 0, cv.width, cv.height);
+  g.setTransform(scale,0,0,scale,0,offY);
+  g.save(); g.beginPath(); g.rect(0,0,W,VH); g.clip();
+  drawWorld();
+  const touch = matchMedia('(pointer:coarse)').matches, next = touch ? 'Ťukni pro pokračování' : 'Enter nebo klik pro pokračování';
+  if(state === 'play' || state === 'pause'){
+    txt('♥'.repeat(dog.hp) + '♡'.repeat(3-dog.hp), 14, 26, 24, '#ff6f91', 'left');
+    drawBone(128, 26); txt(boneCount, 144, 26, 18, '#fff', 'left');
+    txt(`★ ${medals}/9`, 196, 26, 18, '#ffd54a', 'left');
+    txt(L.name, W-14, 26, 17, '#fff', 'right');
+  }
+  if(state !== 'play'){
+    rect('#0d1b2acc', 0, 0, W, VH);
+    if(state === 'title'){
+      txt('ZLATÉ TLAPKY', W/2, 90, 50, '#ffd166');
+      txt('Dobrodružství labradora Maxe', W/2, 140, 20);
+      drawDog(W/2 - 6, 250, 1, 0, false, false, false, false);
+      txt(touch ? '◀ ▶ běh   ▲ skok   ▼ hrabat   HAF štěkot' : '← → běh   mezerník skok   ↓ hrabat   X štěkot   P pauza', W/2, 295, 15, '#bfe6ff');
+      txt('Skoč nepříteli na hlavu. Štěkot ho omráčí.', W/2, 325, 15);
+      txt('Na ježka skákej, jen když je omráčený!', W/2, 348, 15);
+      txt(next, W/2, 400, 20, '#ffe066');
+    } else if(state === 'story'){
+      txt(`Kapitola ${li+1}`, W/2, 120, 20, '#bfe6ff');
+      txt(L.name, W/2, 165, 38, '#ffd166');
+      L.intro.forEach((s,i) => txt(s, W/2, 230 + i*30, Math.min(19, W/34)));
+      txt(next, W/2, 360, 19, '#ffe066');
+    } else if(state === 'pause'){
+      txt('PAUZA', W/2, 200, 42); txt(next, W/2, 260, 19, '#ffe066');
+    } else if(state === 'clear'){
+      txt('Kapitola dokončena!', W/2, 160, 36, '#d7f25a');
+      txt(`Kosti: ${boneCount}    Medaile: ${medals}/9`, W/2, 230, 21);
+      txt(next, W/2, 320, 19, '#ffe066');
+    } else {
+      txt('Klíč je zpátky!', W/2, 100, 40, '#ffd166');
+      drawDog(W/2 - 30, 235, 1, 0, false, false, false, true); drawKey(W/2 + 26, 190);
+      txt('Max je nejhodnější pes na světě.', W/2, 275, 19);
+      txt(`Kosti: ${boneCount}    Medaile: ${medals}/9    Pády: ${deaths}`, W/2, 320, 18, '#d7f25a');
+      txt(next, W/2, 390, 18, '#ffe066');
+    }
+  }
+  g.restore();
+}
+
+load(0);
+// rozehraná hra přežije nahrání nové verze stránky (kapitola začne znovu)
+window.claude?.hot?.snapshot(() => ({li, boneCount:atStart.boneCount, medals:atStart.medals, deaths, playing:state !== 'title' && state !== 'end'}));
+const restore = d => { if(d?.playing){ ({boneCount, medals, deaths} = d); load(d.li); go('story'); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(restore) : restore(window.claude?.hot?.data);
 let last = performance.now();
 (function loop(now){
-  const dt = Math.min(.033, Math.max(0, (now - last) / 1000 || 0)); last = now;
+  const dt = Math.min(1/40, Math.max(0, (now - last)/1000 || 0)); last = now;
   update(dt); draw();
   requestAnimationFrame(loop);
 })(last);
