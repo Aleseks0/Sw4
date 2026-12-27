@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Válka s mloky – hra</title>
+<style>
+  :root { --paper:#efe6d2; --ink:#23201a; --red:#9b2d20; --sea:#2e5e6e; --land:#c9b47c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.45 Georgia,"Times New Roman",serif; }
+  .wrap { max-width:1040px; margin:0 auto; padding:14px; }
+  h1 { margin:0; text-align:center; font-size:clamp(28px,6vw,46px); letter-spacing:2px; text-transform:uppercase; }
+  .sub { text-align:center; font-style:italic; border-bottom:4px double var(--ink); padding-bottom:8px; margin-bottom:12px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(104px,1fr)); gap:6px; margin-bottom:12px; }
+  .stat { border:1px solid var(--ink); padding:4px 8px; text-align:center; }
+  .stat b { display:block; font-size:22px; }
+  .stat span { font-size:12px; text-transform:uppercase; }
+  .main { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:14px; }
+  @media (max-width:760px) { .main { grid-template-columns:1fr; } }
+  #map { display:grid; grid-template-columns:repeat(14,1fr); gap:1px; background:#1f4450; border:3px solid var(--ink); }
+  .t { aspect-ratio:1; border:0; padding:0; background:var(--sea); font-size:clamp(11px,2.4vw,22px); line-height:1; color:var(--ink); }
+  .t.land { background:var(--land); }
+  .t.coast { box-shadow:inset 0 0 0 2px #7d6a39; cursor:pointer; }
+  .t.coast:hover { filter:brightness(1.15); }
+  .t.dam1 { background:#8d8a80; }
+  .t.dam2 { background:#5f5d57; }
+  .t.hit { animation:hit 1.4s ease-out; }
+  @keyframes hit { from { background:var(--red); } }
+  .legend { font-size:13px; margin-top:4px; }
+  h2 { font-size:17px; margin:12px 0 6px; border-bottom:1px solid var(--ink); text-transform:uppercase; }
+  button.act { display:block; width:100%; text-align:left; margin:0 0 5px; padding:7px 9px; font:inherit; color:var(--ink); background:#fbf6e9; border:1px solid var(--ink); cursor:pointer; }
+  button.act small { display:block; font-size:13px; opacity:.8; }
+  button.act:disabled { opacity:.45; cursor:default; }
+  button.act[aria-pressed="true"] { background:var(--ink); color:var(--paper); }
+  #next { font-size:19px; text-align:center; background:var(--red); color:#fff; }
+  #news { border:1px solid var(--ink); padding:4px 12px; background:#fbf6e9; margin-top:12px; }
+  #news p { margin:6px 0; }
+  dialog { max-width:560px; background:var(--paper); color:var(--ink); border:4px double var(--ink); padding:18px 22px; }
+  dialog::backdrop { background:rgba(20,30,34,.75); }
+  dialog h3 { margin-top:0; font-size:26px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Válka s mloky</h1>
+  <div class="sub">tahová strategie na motivy románu Karla Čapka</div>
+  <div class="stats" id="stats"></div>
+  <div class="main">
+    <div>
+      <div id="map" aria-label="mapa pevniny"></div>
+      <div class="legend">★ Praha · ■ město (vynáší peníze) · šedé pole = hráz · klepnutím na pobřeží postavíte nebo zesílíte hráz (<span id="damCost"></span> mil.)</div>
+      <div id="news" aria-live="polite"></div>
+    </div>
+    <div>
+      <button class="act" id="next">Další rok ▶</button>
+      <h2>Obchod s mloky</h2>
+      <div id="trade"></div>
+      <h2>Opatření</h2>
+      <div id="actions"></div>
+      <button class="act" id="help">Jak se hraje</button>
+    </div>
+  </div>
+</div>
+<dialog id="dlg"><div id="dlgBody"></div><button class="act" id="dlgOk">Pokračovat</button></dialog>
+
+<script id="logic">
+// ---------- herní logika (bez DOM) ----------
+const MAP = [
+  "..............",
+  "...###...##...",
+  "..#C####C###..",
+  ".############.",
+  ".##C###P####..",
+  "..##########C.",
+  "..#########...",
+  ".#C###.##C#...",
+  "..##....###...",
+  "..............",
+];
+const W = 14, H = 10, DAM_COST = 6, LAST_YEAR = 24, WAR_YEAR = 9;
+
+const TRADE = {
+  perly:     { name:"Perly za nože",          from:1, money:8,  growth:4,  arms:0, text:"Mloci loví perly, vy jim dáváte nože a harpuny." },
+  prace:     { name:"Mločí práce (Syndikát)", from:4, money:14, growth:12, arms:1, text:"Levní dělníci na stavbách pod hladinou." },
+  trhaviny:  { name:"Dodávky třaskavin",      from:6, money:20, growth:4,  arms:6, text:"Skvělý obchod. Co by se tak mohlo stát?" },
+};
+
+const ACTIONS = {
+  flotila:    { name:"Torpédové čluny",        cost:25, from:3, text:"Stálá flotila: každý útok je slabší o 1 úder." },
+  pumy:       { name:"Hlubinné pumy",          cost:18, from:WAR_YEAR, text:"Jednorázově zničí pětinu mloků." },
+  konference: { name:"Konference ve Vaduzu",   cost:20, from:5, text:"Ostatní státy omezí své dodávky mlokům. Jednou ročně." },
+  primeri:    { name:"Jednat s Chief Salamandrem", cost:30, from:WAR_YEAR, text:"Letos žádný útok. Mloci ale dostanou zbraně." },
+  rozkol:     { name:"Rozeštvat mloky",        cost:60, from:WAR_YEAR, text:"Východní mloci proti západním. Další krok až po 5 letech, třetí válku ukončí." },
+};
+
+function newGame(rng = Math.random) {
+  const tiles = MAP.join("").split("").map(c => ({ land: c !== ".", city: c === "C", prague: c === "P", dam: 0 }));
+  return {
+    rng, tiles, year: 1, money: 20, newts: 5, arms: 0, supply: 10, fleet: 0, split: 0, splitReady: 0,
+    trade: { perly:false, prace:false, trhaviny:false }, used: {}, truce: false,
+    over: null, hits: [], total: tiles.filter(t => t.land).length,
+    news: ["Kapitán van Toch našel u ostrova Tana Masa zvláštní mloky. Jsou učenliví a mají rádi perlorodky. Pan Povondra ho pustil k továrníku Bondymu."],
+  };
+}
+
+const neighbours = i => {
+  const x = i % W, y = Math.floor(i / W), out = [];
+  if (x > 0) out.push(i - 1);
+  if (x < W - 1) out.push(i + 1);
+  if (y > 0) out.push(i - W);
+  if (y < H - 1) out.push(i + W);
+  return out;
+};
+const isCoast = (s, i) => s.tiles[i].land && neighbours(i).some(n => !s.tiles[n].land);
+const landShare = s => s.tiles.filter(t => t.land).length / s.total;
+const income = s => 4 + s.tiles.filter(t => t.land && (t.city || t.prague)).length * 2
+  + Object.keys(TRADE).reduce((a, k) => a + (s.trade[k] ? TRADE[k].money : 0), 0);
+const attackStrength = s => s.year < WAR_YEAR ? 0
+  : Math.max(0, Math.round(1 + s.newts / 45 + s.arms / 14) - s.fleet);
+
+function buildDam(s, i) {
+  if (s.over || !isCoast(s, i) || s.money < DAM_COST || s.tiles[i].dam >= 2) return false;
+  s.money -= DAM_COST;
+  s.tiles[i].dam++;
+  return true;
+}
+
+function toggleTrade(s, k) {
+  if (s.over || s.year < TRADE[k].from) return false;
+  s.trade[k] = !s.trade[k];
+  return true;
+}
+
+function canAct(s, k) {
+  const a = ACTIONS[k];
+  return !s.over && s.year >= a.from && s.money >= a.cost && !s.used[k]
+    && !(k === "rozkol" && s.year < s.splitReady) && !(k === "flotila" && s.fleet >= 3) && !(k === "konference" && s.supply <= 0);
+}
+
+function act(s, k) {
+  if (!canAct(s, k)) return false;
+  s.money -= ACTIONS[k].cost;
+  s.used[k] = true;
+  if (k === "flotila") s.fleet++;
+  if (k === "pumy") s.newts = Math.round(s.newts * 0.8);
+  if (k === "konference") s.supply = Math.max(0, s.supply - 4);
+  if (k === "primeri") { s.truce = true; s.arms += 6; }
+  if (k === "rozkol") {
+    s.split++;
+    s.splitReady = s.year + 5;
+    if (s.split >= 3) end(s, true, "rozkol");
+  }
+  return true;
+}
+
+function end(s, won, why) { s.over = { won, why }; }
+
+// Voda ukousne jedno pole pobřeží. Mloci se tlačí ku Praze.
+function strike(s) {
+  const prague = s.tiles.findIndex(t => t.prague);
+  const coast = s.tiles.map((_, i) => i).filter(i => isCoast(s, i));
+  if (!coast.length) return;
+  const weights = coast.map(i => {
+    const d = Math.abs(i % W - prague % W) + Math.abs(Math.floor(i / W) - Math.floor(prague / W));
+    return 1 / (1 + d * 0.35);
+  });
+  let r = s.rng() * weights.reduce((a, b) => a + b, 0), n = 0;
+  while (n < coast.length - 1 && (r -= weights[n]) > 0) n++;
+  const i = coast[n], t = s.tiles[i];
+  s.hits.push(i);
+  if (t.dam > 0) { t.dam--; return; }
+  t.land = false;
+  if (t.prague) end(s, false, "praha");
+  else if (t.city) s.news.push("Další velké město zmizelo pod hladinou.");
+}
+
+const HEADLINES = {
+  2: "Perly z Tichomoří zaplavují trh. Akcionáři jsou nadšeni.",
+  4: "Vzniká Salamander Syndicate. Mlok už není kuriozita, ale pracovní síla.",
+  6: "Mloci žádají trhaviny na prohlubování zátok. Objednávky jsou mimořádně výhodné.",
+  8: "Pan Povondra vystřihuje z novin zprávy o mlocích. Říká, že do Čech se nedostanou – nemáme moře.",
+  9: "VÁLKA! Z rozhlasu se ozývá skřehotavý hlas: „Haló, lidé! Potřebujeme mělčiny. Vaše pevniny rozbijeme.“",
+  15: "Mloci postupují proti proudu řek. Rybáři hlásí mloka v Hamburku i v Terstu.",
+  20: "Mezi mloky se mluví o dvou národech, západním a východním.",
+};
+
+function nextYear(s) {
+  if (s.over) return;
+  s.news = [];
+  s.hits = [];
+  s.money += income(s);
+  let growth = s.supply, arms = s.supply / 4;
+  for (const k in TRADE) if (s.trade[k]) { growth += TRADE[k].growth; arms += TRADE[k].arms; }
+  s.newts = Math.round(s.newts * 1.06 + growth);
+  s.arms = Math.round(s.arms + arms);
+
+  if (s.truce) s.news.push("Příměří: tento rok je na pobřeží klid. Mloci zbrojí.");
+  else {
+    const force = attackStrength(s);
+    for (let n = 0; n < force && !s.over; n++) strike(s);
+    if (force) s.news.push(`Mloci zaútočili: ${force}× zásah do pobřeží.`);
+    else if (s.year >= WAR_YEAR) s.news.push("Flotila útok odrazila.");
+  }
+  s.truce = false;
+  s.used = {};
+  if (s.over) return;
+  if (landShare(s) < 0.45) return end(s, false, "pevnina");
+  s.year++;
+  if (HEADLINES[s.year]) s.news.unshift(HEADLINES[s.year]);
+  if (s.year > LAST_YEAR) end(s, true, "cas");
+}
+</script>
+
+<script id="ui">
+// ---------- vykreslení ----------
+const $ = id => document.getElementById(id);
+let S = newGame();
+
+const ENDINGS = {
+  rozkol: ["Vítězství", "Západní a východní mloci se pustili do sebe. Za pár let po nich zbyly jen prázdné zátoky. Lidé si oddechli – a někdo už prý v Tichomoří hledá nové."],
+  cas:    ["Přežili jste", "Vydrželi jste tak dlouho, až se mloci rozhádali sami. Pevnina zůstala. Pan Povondra může jít klidně na ryby."],
+  praha:  ["Praha je pod vodou", "Pan Povondra stojí na břehu Vltavy a dívá se, jak z vody vystrkuje hlavu mlok. „To já jsem tenkrát pustil toho kapitána dovnitř,“ říká."],
+  pevnina:["Pevnina je rozbitá", "Zbylo příliš málo země. Lidstvo se stěhuje do hor a mloci si spokojeně měří nové mělčiny."],
+};
+
+function show(html) {
+  $("dlgBody").innerHTML = html;
+  if (!$("dlg").open) $("dlg").showModal();
+}
+
+const HELP = `<h3>Jak se hraje</h3>
+<p>Řídíte zbytek lidské prozíravosti. Každé kolo je jeden rok.</p>
+<p><b>Obchod</b> s mloky vynáší peníze, ale mloci se množí a zbrojí. Zapnutý obchod běží, dokud ho nevypnete. I když neprodáváte vy, prodávají jiné státy – dokud je neomezíte na konferenci.</p>
+<p>V <b>${WAR_YEAR}. roce</b> vypukne válka a mloci začnou ukusovat pobřeží. Chraňte ho hrázemi a flotilou.</p>
+<p><b>Vyhrajete</b>, když mloky rozeštvete, nebo když vydržíte ${LAST_YEAR} let. <b>Prohrajete</b>, když voda pohltí Prahu nebo zbude méně než 45 % pevniny.</p>`;
+
+function render() {
+  $("damCost").textContent = DAM_COST;
+  $("stats").innerHTML = [
+    ["Rok", `${Math.min(S.year, LAST_YEAR)} / ${LAST_YEAR}`],
+    ["Pokladna", `${S.money} mil.`],
+    ["Příjem za rok", `+${income(S)}`],
+    ["Mloci", `${S.newts} mil.`],
+    ["Jejich zbraně", S.arms],
+    ["Pevnina", `${Math.round(landShare(S) * 100)} %`],
+    [S.year < WAR_YEAR ? "Válka za" : "Síla útoku", S.year < WAR_YEAR ? `${WAR_YEAR - S.year} r.` : attackStrength(S)],
+  ].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("");
+
+  const map = $("map");
+  map.innerHTML = "";
+  S.tiles.forEach((t, i) => {
+    const b = document.createElement("button");
+    const coast = isCoast(S, i);
+    b.className = "t" + (t.land ? " land" : "") + (coast ? " coast" : "")
+      + (t.land && t.dam ? " dam" + t.dam : "") + (S.hits.includes(i) ? " hit" : "");
+    b.textContent = !t.land ? "" : t.prague ? "★" : t.city ? "■" : "";
+    b.dataset.i = i;
+    b.tabIndex = coast ? 0 : -1;
+    b.title = t.prague ? "Praha" : coast ? `pobřeží, hráz ${t.dam}/2` : t.land ? "vnitrozemí" : "moře";
+    b.onclick = () => { if (buildDam(S, i)) { S.hits = []; render(); } };
+    map.appendChild(b);
+  });
+
+  $("trade").innerHTML = "";
+  for (const [k, d] of Object.entries(TRADE)) {
+    const b = document.createElement("button");
+    b.className = "act";
+    b.id = "t-" + k;
+    b.disabled = !!S.over || S.year < d.from;
+    b.setAttribute("aria-pressed", S.trade[k]);
+    b.innerHTML = `${S.trade[k] ? "✔ " : ""}${d.name} (+${d.money})<small>${S.year < d.from ? `dostupné od ${d.from}. roku` : d.text}</small>`;
+    b.onclick = () => { toggleTrade(S, k); S.hits = []; render(); };
+    $("trade").appendChild(b);
+  }
+
+  $("actions").innerHTML = "";
+  for (const [k, a] of Object.entries(ACTIONS)) {
+    const b = document.createElement("button");
+    b.className = "act";
+    b.id = "a-" + k;
+    b.disabled = !canAct(S, k);
+    const extra = k === "flotila" ? ` [${S.fleet}/3]` : k === "rozkol" ? ` [${S.split}/3]` : "";
+    b.innerHTML = `${a.name}${extra} – ${a.cost} mil.<small>${S.year < a.from ? `dostupné od ${a.from}. roku` : a.text}</small>`;
+    b.onclick = () => { act(S, k); S.hits = []; render(); finish(); };
+    $("actions").appendChild(b);
+  }
+
+  $("next").disabled = !!S.over;
+  $("news").innerHTML = "<h2>Lidové noviny</h2>" + (S.news.length ? S.news : ["Nic nového. Mloci pracují."]).map(n => `<p>${n}</p>`).join("");
+}
+
+function finish() {
+  if (!S.over) return;
+  const [title, text] = ENDINGS[S.over.why];
+  show(`<h3>${title}</h3><p>${text}</p><p>Rok ${Math.min(S.year, LAST_YEAR)}, zachráněno ${Math.round(landShare(S) * 100)} % pevniny.</p>`);
+  $("dlgOk").textContent = "Nová hra";
+}
+
+$("next").onclick = () => { nextYear(S); render(); finish(); };
+$("help").onclick = () => show(HELP);
+$("dlgOk").onclick = () => {
+  $("dlg").close();
+  if (S.over) { S = newGame(); render(); }
+  $("dlgOk").textContent = "Pokračovat";
+};
+$("dlg").addEventListener("cancel", e => { if (S.over) e.preventDefault(); });
+
+render();
+show(HELP);
+</script>
+</body>
+</html>
