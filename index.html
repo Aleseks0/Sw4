@@ -86,13 +86,18 @@ const BUILD = {
   kasarna:  { name:"Kasárny",  cost:70,  hp:200, text:"umožní verbovat vojáky" },
   lodenice: { name:"Loděnice", cost:100, hp:200, coast:true, text:"umožní stavět čluny, jen na pobřeží" },
   delo:     { name:"Dělo",     cost:60,  hp:150, range:4.5, dmg:14, text:"samo pálí na mloky" },
+  silo:     { name:"Silo",     cost:180, hp:250, text:"sem harvestr vozí uhlí; první harvestr dostanete k silu zdarma" },
   hraz:     { name:"Hráz",     cost:15,  coast:true, text:"pobřeží vydrží mnohem déle" },
 };
 const UNIT = {
   vojak: { name:"Voják", cost:25,  hp:80,  speed:2.2, range:2.6, dmg:12, reload:.7,  needs:["kasarna"],            water:false },
   clun:  { name:"Člun",  cost:60,  hp:160, speed:3.0, range:3.6, dmg:22, reload:.7,  needs:["lodenice"],           water:true },
   tank:  { name:"Tank",  cost:130, hp:380, speed:1.4, range:3.8, dmg:40, reload:1.5, needs:["kasarna", "tovarna"], water:false, splash:1 },
+  harvestr: { name:"Harvestr", cost:120, hp:220, speed:1.6, range:0, dmg:0, reload:1, needs:["silo"], water:false },
 };
+// uhlí: ložiska vedle Prahy jsou chudší, vzdálenější bohatší (a nebezpečnější)
+const HARVEST = { capacity: 50, rate: 8, limit: 3 };
+const DEPOSITS = [[13, 8, 400], [22, 13, 400], [10, 13, 700], [25, 6, 700]];
 const BOMB = { cost:150, cooldown:25, delay:1.6, radius:2.2, dmg:150, nest:350 };
 const canRecruit = (s, kind) => UNIT[kind].needs.every(n => buildings(s, n).length);
 
@@ -105,16 +110,16 @@ const FREE = {
   war: "VÁLKA! „Haló, lidé! Potřebujeme mělčiny,“ skřehotá rozhlas. Mloci vyrážejí z hnízd.",
 };
 const MISSIONS = [
-  { ...FREE, title: "Perly z Tana Masa", goal: "money", target: 900, peace: 60, period: 36, scale: .35, rate: 7, armsRate: .3,
-    giants: false, factories: 4, build: ["tovarna", "kasarna", "delo", "hraz"], units: ["vojak"], bombs: false, trade: "Perly za nože",
+  { ...FREE, title: "Perly z Tana Masa", goal: "money", target: 1600, peace: 60, period: 36, scale: .35, rate: 7, armsRate: .3,
+    giants: false, factories: 4, build: ["tovarna", "kasarna", "silo", "delo", "hraz"], units: ["vojak", "harvestr"], bombs: false, trade: "Perly za nože",
     story: "Kapitán van Toch našel mloky, kteří nosí perly. Chtějí za ně nože. Obchod je rychlá cesta k penězům, jen co s těmi noži budou dělat příště?",
-    task: "Nashromážděte <b>900</b> peněz a ubraňte Prahu před divokými mloky. Nejvýš 4 továrny.",
+    task: "Nashromážděte <b>1600</b> peněz a ubraňte Prahu před divokými mloky. Stavte silo u uhlí, harvestr vydělá víc než továrna.",
     intro: "Van Toch vyložil první bednu perel. Stavějte kasárny, dokud je klid.", war: "Divocí mloci lezou na břeh!",
     headline: "Perly zaplavují trh", outro: "Továrník Bondy si mne ruce. Pan Povondra je pyšný, že kapitána tenkrát pustil dovnitř." },
-  { ...FREE, title: "Salamander Syndicate", goal: "money", target: 1800, peace: 50, period: 32, scale: .6, money: 300, rate: 12, armsRate: .4,
-    giants: false, factories: 4, build: Object.keys(BUILD), units: ["vojak", "clun"], bombs: false, trade: "Mločí práce",
+  { ...FREE, title: "Salamander Syndicate", goal: "money", target: 3200, peace: 50, period: 32, scale: .6, money: 300, rate: 12, armsRate: .4,
+    giants: false, factories: 4, build: Object.keys(BUILD), units: ["vojak", "clun", "harvestr"], bombs: false, trade: "Mločí práce",
     story: "Mlok už není kuriozita, ale pracovní síla. Syndikát ho prodává po celém světě a s ním i nářadí a třaskaviny. Akcionáři chtějí výnosy.",
-    task: "Vydělejte <b>1800</b> peněz. Máte nově loděnici a čluny. Nejvýš 4 továrny.",
+    task: "Vydělejte <b>3200</b> peněz. Máte nově loděnici a čluny. Nejvýš 4 továrny a 3 harvestry.",
     intro: "Valná hromada Syndikátu schválila nové dodávky mlokům.", war: "Vzpoura! Část mloků odmítá pracovat a útočí.",
     headline: "Rekordní dividenda Syndikátu", outro: "Mloků je už víc než lidí. V rozhlase se poprvé ozval skřehotavý hlas, který se představil jako Chief Salamander." },
   { ...FREE, title: "Válka s mloky", goal: "survive", waves: 7, peace: 60, money: 420, scale: .85,
@@ -122,7 +127,7 @@ const MISSIONS = [
     task: "Ubraňte Prahu před <b>7 vlnami</b>. Nově máte tanky a hlubinné pumy.",
     intro: "Mobilizace! Do první vlny zbývá minuta.",
     headline: "Praha se ubránila", outro: "Mloci se stáhli do moře. Jejich velitel ale žije a sbírá novou armádu." },
-  { ...FREE, title: "Chief Salamander", goal: "chief", peace: 45, scale: .8, money: 650, nests: [[2, 2]], nestHp: 6000, chief: true,
+  { ...FREE, title: "Chief Salamander", goal: "chief", peace: 45, scale: .8, money: 650, nests: [[2, 2]], nestHp: 10000, nestDmg: 10, chief: true,
     story: "Průzkum našel hnízdo, odkud Chief Salamander řídí válku. Sám je hlídá, obrovský a zkušený. Až hnízdo zeslábne, vyrazí na Prahu.",
     task: "Zničte <b>hnízdo</b> v rohu mapy a zabijte <b>Chief Salamandra</b>.",
     intro: "Admiralita vypravuje flotilu. Postavte loděnici.", war: "Chief Salamander vyslal první stráže.",
@@ -156,7 +161,7 @@ function newGame(rng = Math.random, cfg = FREE) {
     const nx = (x + .5 - W / 2) / (W * .40), ny = (y + .5 - H / 2) / (H * .39);
     const a = Math.atan2(ny, nx);
     const edge = 1 + .13 * Math.sin(3 * a + 1) + .09 * Math.sin(7 * a);
-    tiles.push({ land: Math.hypot(nx, ny) < edge, hp: 40, dam: false, b: null });
+    tiles.push({ land: Math.hypot(nx, ny) < edge, hp: 40, dam: false, b: null, ore: 0 });
   }
   const s = {
     cfg, rng, tiles, t: 0, money: cfg.money, trade: false, arms: cfg.arms || 0, wave: cfg.peace, waves: 0,
@@ -164,6 +169,10 @@ function newGame(rng = Math.random, cfg = FREE) {
     nests: cfg.nests.map(([x, y]) => ({ x, y, hp: cfg.nestHp, max: cfg.nestHp })),
   };
   s.praha = { x: Math.floor(W / 2), y: Math.floor(H / 2) };
+  for (const [x, y, ore] of DEPOSITS) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    const t = s.tiles[idx(x + dx, y + dy)];
+    if (t.land) t.ore = ore;
+  }
   s.tiles[idx(s.praha.x, s.praha.y)].b = { type: "praha", hp: 500, max: 500, cool: 0 };
   const chiefHp = Math.round(2800 * (cfg.hpScale ?? 1));
   if (cfg.chief) s.newts.push({ x: 4, y: 3.6, hp: chiefHp, max: chiefHp, giant: true, boss: true, warrior: false, cool: 0 });
@@ -182,10 +191,12 @@ function place(s, type, x, y) {
     if (t.dam) return false;
     t.dam = true; t.hp = 200;
   } else {
-    if (t.b) return false;
+    if (t.b || t.ore) return false;
     t.b = { type, hp: d.hp, max: d.hp, cool: 0 };
   }
   s.money -= d.cost;
+  // k silu patří harvestr
+  if (type === "silo" && s.cfg.units.includes("harvestr") && harvesters(s).length < HARVEST.limit) spawnUnit(s, "harvestr", i);
   return true;
 }
 
@@ -193,7 +204,8 @@ const buildings = (s, type) => s.tiles.map((t, i) => ({ t, i })).filter(o => o.t
 const centre = i => ({ x: i % W + .5, y: Math.floor(i / W) + .5 });
 
 // kolik místa jednotka zabírá, aby nestály v sobě
-const SPACE = { vojak:.2, tank:.42, clun:.5 };
+const SPACE = { vojak:.2, tank:.42, clun:.5, harvestr:.42 };
+const harvesters = s => s.units.filter(u => u.kind === "harvestr");
 // nejbližší volné místo kolem bodu: správný povrch, mimo budovy a dost daleko od ostatních
 function freeSpot(s, kind, from, taken) {
   const water = UNIT[kind].water, step = SPACE[kind] * 2.2;
@@ -212,17 +224,57 @@ function freeSpot(s, kind, from, taken) {
 function recruit(s, kind) {
   const d = UNIT[kind];
   if (s.over || !s.cfg.units.includes(kind) || !canRecruit(s, kind) || s.money < d.cost) return false;
+  if (kind === "harvestr" && harvesters(s).length >= HARVEST.limit) return false;
   const home = buildings(s, d.needs[0]);
   const h = home[Math.floor(s.rng() * home.length)];
   const spot = d.water ? around(h.i).find(n => !s.tiles[n].land) : h.i;
   if (spot === undefined) return false;
   s.money -= d.cost;
-  const c = freeSpot(s, kind, centre(spot), s.units) || centre(spot);
+  spawnUnit(s, kind, spot);
+  return true;
+}
+
+function spawnUnit(s, kind, at) {
+  const d = UNIT[kind], c = freeSpot(s, kind, centre(at), s.units) || centre(at);
   const u = { id: s.nextId++, kind, x: c.x, y: c.y, hp: d.hp, path: [], cool: 0, post: { x: c.x, y: c.y } };
   s.units.push(u);
+  if (kind === "harvestr") return;
   const rally = s.rally[d.water ? "water" : "land"];
   if (rally) order(s, [u], rally.x, rally.y);
-  return true;
+}
+
+const nearestOre = (s, u, skip) => {
+  let best = null, bd = 1e9;
+  s.tiles.forEach((t, i) => { if (t.ore > 0 && t.land && !skip.has(i)) { const d = dist(u, centre(i)); if (d < bd) { bd = d; best = i; } } });
+  return best;
+};
+
+// harvestr: jede na ložisko, naloží, odveze do sila a znovu
+function harvest(s, u, dt) {
+  if (u.path.length || u.halt) return;
+  u.wait = (u.wait || 0) - dt;
+  if (u.wait > 0) return;
+  const load = u.load || 0;
+  if (!(u.field != null && s.tiles[u.field].ore > 0 && s.tiles[u.field].land)) {
+    const busy = new Set(harvesters(s).filter(o => o !== u).map(o => o.field));
+    u.field = nearestOre(s, u, busy) ?? nearestOre(s, u, new Set());
+  }
+  if (load >= HARVEST.capacity || u.dump || (load > 0 && u.field == null)) {
+    const silo = nearest(buildings(s, "silo").map(o => centre(o.i)), u, 1e3);
+    if (!silo) { u.wait = 1; return; }
+    if (dist(u, silo) <= 1.7) { s.money += load; u.load = 0; u.dump = false; u.wait = .6; return; }
+    const spot = freeSpot(s, u.kind, silo, []);
+    if (spot) walkTo(s, u, spot);
+  } else if (u.field != null) {
+    const c = centre(u.field);
+    if (dist(u, c) <= .7) {
+      const got = Math.min(HARVEST.rate * dt, HARVEST.capacity - load, s.tiles[u.field].ore);
+      u.load = load + got; s.tiles[u.field].ore -= got;
+      return;
+    }
+    walkTo(s, u, c);
+  }
+  if (!u.path.length) { u.field = null; u.wait = 1; } // tam se dojet nedá
 }
 
 // shromaždiště: sem dojdou nově naverbovaní (zvlášť pro souš a pro vodu)
@@ -286,7 +338,13 @@ function order(s, units, x, y) {
   if (!inside(Math.floor(x), Math.floor(y))) return;
   // místa, kde už stojí nebo kam míří ostatní
   const taken = s.units.filter(u => !units.includes(u)).map(u => ({ ...(u.path.at(-1) || u), kind: u.kind }));
+  const clicked = tileAt(s, x, y);
   for (const u of units) {
+    if (u.kind === "harvestr") { // ložisko = těžit tam, silo = vyložit, jinam = přejet a těžit poblíž
+      u.halt = false; u.wait = 0;
+      u.field = clicked.ore > 0 ? idx(Math.floor(x), Math.floor(y)) : null;
+      u.dump = clicked.b?.type === "silo" && u.load > 0;
+    }
     const spot = freeSpot(s, u.kind, { x, y }, taken) || { x, y, kind: u.kind };
     taken.push(spot);
     walkTo(s, u, spot);
@@ -363,7 +421,8 @@ function step(s, dt) {
 
   // vojáci a čluny
   for (const u of s.units) {
-    if (s.guard) guard(s, u, dt);
+    if (u.kind === "harvestr") harvest(s, u, dt);
+    else if (s.guard) guard(s, u, dt);
     const d = UNIT[u.kind];
     const next = u.path[0];
     if (next) {
@@ -376,7 +435,7 @@ function step(s, dt) {
     }
     if (!d.water && !tileAt(s, u.x, u.y).land) u.hp -= 40 * dt; // topí se
     u.cool -= dt;
-    if (u.cool <= 0) {
+    if (d.dmg && u.cool <= 0) {
       let target = nearest(s.newts, u, d.range);
       if (!target && d.water) target = nearest(s.nests.filter(n => n.hp > 0), u, d.range + .5);
       if (target) {
@@ -403,7 +462,7 @@ function step(s, dt) {
     n.cool = (n.cool || 0) - dt;
     if (n.cool > 0) continue;
     // hnízdo pálí na všechny jednotky v dosahu najednou
-    for (const u of s.units) if (dist(u, n) <= 4.8) { shoot(s, n, u, (6 + s.waves) * (s.cfg.dmgScale ?? 1)); n.cool = .8; }
+    for (const u of s.units) if (dist(u, n) <= 4.8) { shoot(s, n, u, ((s.cfg.nestDmg ?? 6) + s.waves) * (s.cfg.dmgScale ?? 1)); n.cool = .8; }
   }
 
   // hlubinné pumy
@@ -617,6 +676,18 @@ function buildingModel(type) {
     add(turret, 0, top - .02);
     const ring = new THREE.Group(); sandbags(ring, 0, 0, .46, 0, 5.9, 18, .085); add(compact(ring));
     g.userData.turret = turret;
+  } else if (type === "silo") {
+    const b = new THREE.Group();
+    for (const [x, z, h] of [[-.2, -.18, .7], [.2, -.18, .55]]) {
+      part(b, "cyl", "#9aa0a6", x, h / 2, z, .36, h, .36);
+      for (const y of [.08, h - .08]) part(b, "cyl", "#5d646b", x, y, z, .39, .035, .39);
+      part(b, "cone", "#a5372b", x, h + .09, z, .42, .18, .42);
+    }
+    box(b, "#6f5a3c", .02, .03, .22, .62, .12, .36); box(b, "#1a1b1f", .02, .15, .22, .5, .03, .28);
+    for (let k = 0; k < 5; k++) part(b, "rock", "#17181c", -.15 + k * .08, .19, .2 + (k % 2) * .07, .11, .09, .11);
+    strut(b, "#4a4d52", [-.2, .55, -.05], [-.02, .2, .2], .05);
+    flagPole(b, "#2f6fb0", .42, .035, .3, .6);
+    add(compact(b));
   } else if (type === "hraz") {
     for (let side = 0; side < 4; side++) {
       const a = side * Math.PI / 2;
@@ -895,6 +966,28 @@ function makeNest() {
   return g;
 }
 
+function makeHarvester() {
+  const g = new THREE.Group();
+  for (const z of [-.22, .22]) {
+    box(g, "#2b2d28", -.02, .02, z, .78, .15, .13);
+    for (let k = -2; k <= 2; k++) part(g, "cyl", "#5a5e52", k * .15, .09, z * 1.3, .12, .025, .12).rotation.x = Math.PI / 2;
+  }
+  box(g, "#d69a1e", -.02, .16, 0, .74, .08, .36);
+  box(g, "#e8ad28", .2, .23, 0, .24, .22, .32); box(g, "#2d4a5e", .325, .3, 0, .02, .1, .26); box(g, "#3a3c40", .2, .45, 0, .26, .03, .34);
+  for (const z of [-.19, .19]) box(g, "#b07c14", -.17, .23, z, .42, .15, .035);
+  box(g, "#b07c14", -.39, .23, 0, .035, .15, .41);
+  const load = group(g, "load", -.17, .25, 0);
+  for (let k = 0; k < 9; k++) part(load, "rock", "#17181c", (k % 3 - 1) * .11, .06 + (k % 2) * .035, (Math.floor(k / 3) - 1) * .1, .15, .13, .14);
+  const drum = group(g, "inner", .48, .12, 0);
+  part(drum, "cyl", "#6b7078", 0, 0, 0, .17, .46, .17).rotation.x = Math.PI / 2;
+  for (let k = 0; k < 6; k++) for (const z of [-.15, 0, .15]) {
+    const a = k * 1.047 + z * 3;
+    part(drum, "cone", "#cfd3d8", Math.cos(a) * .1, Math.sin(a) * .1, z, .045, .08, .045).rotation.z = a - Math.PI / 2;
+  }
+  for (const z of [-.2, .2]) strut(g, "#3a3c40", [.3, .2, z], [.48, .12, z * 1.2], .045);
+  return g;
+}
+
 function makeTank() {
   const g = new THREE.Group();
   for (const z of [-.2, .2]) {
@@ -914,6 +1007,7 @@ function makeTank() {
   return g;
 }
 const tankModel = () => instance("tank", makeTank);
+const harvesterModel = () => instance("harvestr", makeHarvester);
 
 // sloučí díly každé skupiny do jednoho objektu na materiál
 const paint = new Map();
@@ -1021,6 +1115,8 @@ ground.receiveShadow = true; ground.castShadow = false;
 scene.add(ground);
 
 const decorGroup = new THREE.Group(), roadGroup = new THREE.Group(), propGroup = new THREE.Group();
+const oreGroup = new THREE.Group();
+let oreSig = "";
 scene.add(decorGroup, roadGroup, propGroup);
 
 const coastSand = (x, y) => inside(x, y) && isCoast(S, idx(x, y));
@@ -1097,7 +1193,7 @@ function bake(group) {
 // co na poli roste: les, pole, kameny (jen ve vnitrozemí a mimo cesty)
 function decorKind(x, y) {
   const i = idx(x, y), t = S.tiles[i];
-  if (!t.land || t.b || t.dam || isCoast(S, i) || x === S.praha.x || y === S.praha.y) return null;
+  if (!t.land || t.b || t.dam || t.ore > 0 || isCoast(S, i) || x === S.praha.x || y === S.praha.y) return null;
   const n = noise(Math.floor(x / 3) * 17 + Math.floor(y / 3) * 71);
   if (n < .24 && noise(i) < .75) return "forest";
   if (n > .82) return "field";
@@ -1140,10 +1236,27 @@ function buildDecor() {
 const models = new Map(); // herní objekt -> model
 let groundSig = "", decorSig = "";
 
+function buildOre() {
+  oreGroup.children.forEach(m => m.geometry.dispose()); oreGroup.clear();
+  if (!oreGroup.parent) scene.add(oreGroup);
+  S.tiles.forEach((t, i) => {
+    if (!t.land || !(t.ore > 0)) return;
+    const x = i % W, y = Math.floor(i / W), n = Math.ceil(t.ore / 70);
+    part(oreGroup, "cyl", "#3b362f", x + .5, .008, y + .5, 1.05, .016, 1.05);
+    for (let k = 0; k < n + 2; k++) {
+      const size = .14 + noise(i * 13 + k) * .2;
+      part(oreGroup, "rock", k % 4 ? "#15161b" : "#343845", x + .15 + noise(i + k * 7) * .7, size * .25, y + .15 + noise(i + k * 11) * .7, size, size * .8, size).rotation.set(k, k * 2, k * 3);
+    }
+  });
+  if (oreGroup.children.length) bake(oreGroup);
+}
+
 function sync(dt) {
+  const os = S.tiles.map(t => t.land && t.ore > 0 ? Math.ceil(t.ore / 70) : 0).join();
+  if (os !== oreSig) { oreSig = os; buildOre(); }
   const gs = S.tiles.map(t => t.land ? (t.dam ? "d" : "") + Math.ceil(t.hp / (t.dam ? 25 : 8)) : ".").join("");
   if (gs !== groundSig) { groundSig = gs; buildGround(); }
-  const ds = S.tiles.map(t => t.land ? (t.b ? "b" : t.dam ? "d" : "1") : "0").join("");
+  const ds = S.tiles.map(t => t.land ? (t.b ? "b" : t.dam ? "d" : t.ore > 0 ? "o" : "1") : "0").join("");
   if (ds !== decorSig) { decorSig = ds; buildDecor(); }
 
   const live = new Set();
@@ -1173,7 +1286,7 @@ function sync(dt) {
     if (!up && dt && Math.random() < dt * 4) particle(n.x, .2, n.y, "#333333", .2, .1, .5, 0, 2.5, .6, .3);
   }
   for (const u of S.units) {
-    const boat = u.kind === "clun", o = get(u, boat ? boatModel : u.kind === "tank" ? tankModel : soldierModel, "unit"), next = u.path[0];
+    const boat = u.kind === "clun", o = get(u, boat ? boatModel : u.kind === "tank" ? tankModel : u.kind === "harvestr" ? harvesterModel : soldierModel, "unit"), next = u.path[0];
     let aim = next ? Math.atan2(next.y - u.y, next.x - u.x) : null;
     const foe = !next && (nearest(S.newts, u, UNIT[u.kind].range) || (boat && nearest(S.nests.filter(n => n.hp > 0), u, UNIT[u.kind].range + .5)));
     if (foe) aim = Math.atan2(foe.y - u.y, foe.x - u.x);
@@ -1182,6 +1295,12 @@ function sync(dt) {
     if (boat) {
       o.obj.userData.inner.rotation.x = Math.sin(clock * 1.9 + u.id) * .05;
       if (next && dt && Math.random() < dt * 14) particle(u.x - Math.cos(o.angle) * .65, -.28, u.y - Math.sin(o.angle) * .65, "#e8f6fa", .14, 0, .03, 0, 1.1, .25, .1);
+    } else if (u.kind === "harvestr") {
+      const load = o.obj.getObjectByName("load"), full = (u.load || 0) / HARVEST.capacity;
+      load.visible = full > .02; load.scale.set(1, .2 + full * .8, 1);
+      const mining = !next && !u.halt && u.field != null && dist(u, centre(u.field)) <= .7 && full < 1;
+      if (dt && (mining || next)) o.obj.userData.inner.rotation.z -= dt * (mining ? 9 : 2);
+      if (mining && dt && Math.random() < dt * 10) particle(u.x + Math.cos(o.angle) * .55, .1, u.y + Math.sin(o.angle) * .55, "#2a2a30", .13, 0, .5, 0, .6, .8, .25);
     } else if (u.kind === "tank") {
       const turret = o.obj.userData.turret, target = nearest(S.newts, u, UNIT.tank.range);
       turret.rotation.y = target ? o.angle - Math.atan2(target.y - u.y, target.x - u.x) : 0;
@@ -1307,7 +1426,7 @@ function syncCursor() {
   if (mode === "rally") { ring.visible = true; ring.position.set(hover.x, .1, hover.y); ring.scale.setScalar(.4); return; }
   if (mode === "puma") { ring.visible = true; ring.position.set(hover.x, .1, hover.y); ring.scale.setScalar(BOMB.radius); return; }
   const x = Math.floor(hover.x), y = Math.floor(hover.y), t = S.tiles[idx(x, y)];
-  const ok = t.land && (!BUILD[mode].coast || isCoast(S, idx(x, y))) && (mode === "hraz" ? !t.dam : !t.b) && S.money >= BUILD[mode].cost;
+  const ok = t.land && !t.ore && (!BUILD[mode].coast || isCoast(S, idx(x, y))) && (mode === "hraz" ? !t.dam : !t.b) && S.money >= BUILD[mode].cost;
   cursor.visible = true; cursor.position.set(x + .5, .08, y + .5); cursor.material.color.set(ok ? "#3cff3c" : "#ff2a2a");
   if (BUILD[mode].range) { ring.visible = true; ring.position.set(x + .5, .1, y + .5); ring.scale.setScalar(BUILD[mode].range); }
 }
@@ -1356,7 +1475,7 @@ function world(p) { // pixely -> herní bod na zemi
 }
 
 function reset(cfg = FREE, lvl = level) {
-  S = newGame(Math.random, { ...withLevel(cfg, lvl), level: lvl }); S.guard = guardOn; groups = [new Set(), new Set(), new Set()]; heard.waves = 0; heard.blasts = 0; heard.over = false; msgTimer = 0; sel = new Set(); mode = null; paused = false; shownLog = 0; drag = null; groundSig = decorSig = "";
+  S = newGame(Math.random, { ...withLevel(cfg, lvl), level: lvl }); S.guard = guardOn; groups = [new Set(), new Set(), new Set()]; heard.waves = 0; heard.blasts = 0; heard.over = false; msgTimer = 0; sel = new Set(); mode = null; paused = false; shownLog = 0; drag = null; groundSig = decorSig = oreSig = "";
   for (const o of models.values()) scene.remove(o.obj);
   models.clear();
   for (const p of particles) scene.remove(p.s);
@@ -1383,7 +1502,7 @@ function drawOverlay() {
   for (const u of S.units) {
     const picked = sel.has(u.id), p = project(u.x, u.y, u.kind === "clun" ? 0 : .3);
     if (picked) {
-      const rx = (u.kind === "clun" ? .75 : u.kind === "tank" ? .6 : .32) * ppu, ry = .42 * ppu;
+      const rx = (u.kind === "clun" ? .75 : u.kind === "tank" || u.kind === "harvestr" ? .6 : .32) * ppu, ry = .42 * ppu;
       og.strokeStyle = "#fff"; og.lineWidth = 1.5;
       for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         const cx = p.x + sx * rx, cy = p.y + sy * ry;
@@ -1422,7 +1541,7 @@ function radarTransform() { // herní souřadnice -> radar
 function drawRadar() {
   rg.setTransform(1, 0, 0, 1, 0, 0); rg.fillStyle = "#000"; rg.fillRect(0, 0, radar.width, radar.height);
   rg.setTransform(...radarTransform());
-  S.tiles.forEach((t, i) => { rg.fillStyle = t.b ? "#4cff4c" : t.land ? "#8c7a48" : "#123a55"; rg.fillRect(i % W, Math.floor(i / W), 1.03, 1.03); });
+  S.tiles.forEach((t, i) => { rg.fillStyle = t.b ? "#4cff4c" : t.land && t.ore > 0 ? "#111" : t.land ? "#8c7a48" : "#123a55"; rg.fillRect(i % W, Math.floor(i / W), 1.03, 1.03); });
   const dot = (o, color, r) => { rg.fillStyle = color; rg.beginPath(); rg.arc(o.x, o.y, r, 0, 7); rg.fill(); };
   S.units.forEach(u => dot(u, "#fff", .5));
   S.newts.forEach(m => dot(m, "#ff3020", .5));
@@ -1538,7 +1657,9 @@ function savedGame() {
 function resume(g) {
   current = g.mission;
   reset(current < 0 ? FREE : { ...MISSIONS[current], arms: g.arms }, g.level);
+  const fresh = S.tiles;
   Object.assign(S, g.state, { shots: [] });
+  S.tiles.forEach((t, i) => { if (t.ore === undefined) t.ore = t.b ? 0 : fresh[i].ore; });
   guardOn = S.guard; groups = g.groups.map(ids => new Set(ids));
   heard.waves = S.waves; heard.blasts = S.blasts;
   say(S, "Pokračujete v rozehrané hře.");
@@ -1598,6 +1719,7 @@ const HELP = `<h3>Válka s mloky</h3>
 <p>Mloci se prokopávají ku <b>Praze</b>. <b>Vyhrajete</b>, když torpédovými čluny zničíte všechna čtyři hnízda v rozích mapy. <b>Prohrajete</b>, když padne Praha.</p>
 <p><b>Stavba:</b> vyberte ikonu v panelu a klepněte na pevninu.<br>
 <b>Rozkazy:</b> klepněte na jednotku nebo ji obtáhněte rámečkem, pak klepněte na cíl.<br>
+<b>Uhlí:</b> postavte <i>silo</i> poblíž černých ložisek, harvestr k němu dostanete zdarma a sám vozí peníze. Vyberte ho a klepněte na jiné ložisko, když ho chcete přesunout. Hlídejte ho před mloky.<br>
 <b>Velení:</b> Shift + klepnutí na jednotku v panelu verbuje po pěti. <i>Shromaždiště</i> určí, kam noví dojdou. <i>Stráž</i> pošle stojící jednotky samy na mloky poblíž. Klávesy 1–3 vyberou skupinu, Shift + číslo ji uloží.<br>
 <b>Ukládání:</b> rozehraná hra se ukládá sama, v nabídce v ní můžete pokračovat. Obtížnost se volí v nabídce před začátkem.<br>
 <b>Kamera:</b> šipky, kolečko myši, tažení pravým tlačítkem nebo dvěma prsty, klepnutí na radar.<br>
@@ -1627,7 +1749,7 @@ function cameo(parent, id, name, cost, title, image, onclick, state) {
   $(parent).appendChild(b);
   updaters.push(() => state(b));
 }
-const ICON = { praha:[1.5,.95], tovarna:[.95,.5], kasarna:[.82,.3], lodenice:[.95,.35], delo:[1,.55], hraz:[.75,.1] };
+const ICON = { praha:[1.5,.95], tovarna:[.95,.5], kasarna:[.82,.3], lodenice:[.95,.35], delo:[1,.55], hraz:[.75,.1], silo:[.95,.35] };
 function makeIcons() {
 for (const [k, d] of Object.entries(BUILD))
   cameo("build", "b-" + k, d.name, d.cost, d.text, shot(buildingModel(k), ...ICON[k]),
@@ -1638,15 +1760,15 @@ for (const [k, d] of Object.entries(BUILD))
       b.disabled = (S.money < d.cost || full) && mode !== k; b.setAttribute("aria-pressed", mode === k); });
 for (const [k, d] of Object.entries(UNIT))
   cameo("train", "u-" + k, d.name, d.cost, `potřebuje: ${d.needs.map(n => BUILD[n].name).join(" a ")}`,
-    k === "vojak" ? shot(soldierModel(), .68, .44, -.3) : k === "tank" ? shot(tankModel(), .7, .2, -.4) : shot(boatModel(), .82, .24, .25),
+    k === "vojak" ? shot(soldierModel(), .68, .44, -.3) : k === "harvestr" ? shot(harvesterModel(), .85, .22, -.5) : k === "tank" ? shot(tankModel(), .7, .2, -.4) : shot(boatModel(), .82, .24, .25),
     e => {
       let made = 0;
       for (let i = five || e.shiftKey ? 5 : 1; i > 0 && recruit(S, k); i--) made++;
       sfx(made ? "recruit" : "denied");
     },
-    b => { b.hidden = !S.cfg.units.includes(k); b.disabled = S.money < d.cost || !canRecruit(S, k); });
+    b => { b.hidden = !S.cfg.units.includes(k); b.disabled = S.money < d.cost || !canRecruit(S, k) || (k === "harvestr" && harvesters(S).length >= HARVEST.limit); });
 }
-for (const [k, label] of [["vojak", "Vojáci"], ["tank", "Tanky"], ["clun", "Čluny"]]) {
+for (const [k, label] of [["vojak", "Vojáci"], ["tank", "Tanky"], ["clun", "Čluny"], ["harvestr", "Harvestry"]]) {
   const b = document.createElement("button");
   b.id = "s-" + k; b.title = "vybrat všechny";
   b.onclick = () => { mode = null; sel = new Set(S.units.filter(u => u.kind === k).map(u => u.id)); refresh(); };
@@ -1672,7 +1794,7 @@ groups.forEach((_, g) => {
 $("five").onclick = () => { five = !five; refresh(); };
 $("rally").onclick = () => { mode = mode === "rally" ? null : "rally"; sel.clear(); refresh(); };
 $("guard").onclick = () => { guardOn = !guardOn; S.guard = guardOn; if (!guardOn) for (const u of S.units) if (u.chasing) { u.path = []; u.chasing = false; } refresh(); };
-$("stop").onclick = () => { for (const u of S.units) if (sel.has(u.id)) { u.path = []; u.chasing = false; u.post = { x: u.x, y: u.y }; } refresh(); };
+$("stop").onclick = () => { for (const u of S.units) if (sel.has(u.id)) { u.path = []; u.halt = true; u.chasing = false; u.post = { x: u.x, y: u.y }; } refresh(); };
 
 const togglePause = () => { paused = !paused; refresh(); };
 const zoomBy = f => { cam.z *= f; clampCam(); };
@@ -1767,7 +1889,8 @@ cv.onpointerup = e => {
     sel = new Set(S.units.filter(u => {
       const { x, y } = project(u.x, u.y, .2);
       return x >= x1 && x <= x2 && y >= y1 && y <= y2;
-    }).map(u => u.id));
+    }).filter((u, _, all) => u.kind !== "harvestr" || all.every(o => o.kind === "harvestr")) // tažením se bere hlavně armáda
+      .map(u => u.id));
   } else {
     const u = unitAt(p);
     if (u) sel = new Set([u.id]);

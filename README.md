@@ -10,6 +10,8 @@ Hra v prohlížeči na motivy románu Karla Čapka. Žádná instalace, běží 
 
 **Kampaň:** čtyři mise (perly, Salamander Syndicate, válka, Chief Salamander). Zbraně prodané mlokům se přenášejí do dalších misí, postup se ukládá v prohlížeči. K dispozici je i volná bitva. V nabídce se volí obtížnost (lehká, normální, těžká) a rozehraná hra se ukládá sama.
 
+**Uhlí:** postavíte-li silo, harvestr sám těží na ložiscích a vozí peníze. Vzdálenější ložiska jsou bohatší.
+
 **Novinky:** tank (kasárny + továrna), hlubinná puma (loděnice), obří mloci od 5. vlny, zvuky a hudba.
 
 **Ovládání:** stavbu vyberete v bočním panelu a umístíte klepnutím. Jednotky vyberete klepnutím nebo rámečkem a klepnutím na cíl je pošlete. Šipky, kolečko a tažení pravým tlačítkem (nebo dva prsty) hýbou kamerou, mezerník je pauza.
