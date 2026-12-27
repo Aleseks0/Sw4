@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Zlatý aport</title>
+<meta name="claude:search" content="Zlatý aport je česká arkádová hra, ve které zlatý labrador aportuje míček v parku. Hráč běhá, skáče přes klády, sbírá kosti a štěká na veverku, aby stihl co nejvíc kol v časovém limitu. Ovládá se klávesnicí nebo dotykem.">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#8ecdf2;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100%;height:100%}
+  #touch{position:fixed;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));display:none;justify-content:space-between;padding:0 12px;pointer-events:none}
+  #touch div{display:flex;gap:10px}
+  #touch button{pointer-events:auto;width:68px;height:68px;border-radius:50%;border:2px solid #fff;background:#0006;color:#fff;font-size:24px;font-weight:700;touch-action:none}
+  @media (pointer:coarse){#touch{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Hra Zlatý aport"></canvas>
+<div id="touch">
+  <div><button data-k="left" aria-label="Doleva">◀</button><button data-k="right" aria-label="Doprava">▶</button></div>
+  <div><button data-k="bark" aria-label="Štěkni">HAF</button><button data-k="jump" aria-label="Skok">▲</button></div>
+</div>
+<script>
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const H = 450, GROUND = 370, HOME = 150, ROUND_TIME = 60;
+let W = 800, scale = 1, offY = 0;
+
+function resize(){
+  const d = window.devicePixelRatio || 1, cw = innerWidth, ch = innerHeight;
+  cv.width = cw * d; cv.height = ch * d;
+  scale = Math.min(ch / H, cw / 560);
+  W = cw / scale;
+  // na výšku necháme dole místo na ovládání
+  offY = Math.max(0, (ch - H * scale) * 0.55);
+  scale *= d; offY *= d;
+}
+addEventListener('resize', resize); resize();
+
+// ---------- zvuk ----------
+let ac;
+function tone(f1, f2, dur, type='square', vol=.08, delay=0){
+  if(!ac) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), a = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f1, t);
+  o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  a.gain.setValueAtTime(vol, t);
+  a.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(a).connect(ac.destination);
+  o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  bark(){ tone(420,160,.12,'sawtooth',.15); tone(380,140,.12,'sawtooth',.15,.15); },
+  jump(){ tone(250,500,.15,'triangle'); },
+  catch(){ tone(600,900,.1); tone(900,1300,.12,'square',.08,.08); },
+  score(){ [523,659,784,1047].forEach((f,i)=>tone(f,f,.12,'triangle',.12,i*.08)); },
+  trip(){ tone(180,60,.3,'sawtooth',.1); },
+  throw(){ tone(300,700,.25,'sine',.1); },
+  bone(){ tone(700,1400,.18,'triangle',.1); }
+};
+
+// ---------- ovládání ----------
+const keys = {}, pressed = {};
+const MAP = {ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump',KeyX:'bark',KeyB:'bark',KeyP:'pause',Escape:'pause',Enter:'start'};
+function press(k){
+  ac = ac || (window.AudioContext ? new AudioContext() : null);
+  if(ac && ac.state === 'suspended') ac.resume();
+  if(!keys[k]) pressed[k] = true;
+  keys[k] = true;
+}
+addEventListener('keydown', e => { const k = MAP[e.code]; if(k){ e.preventDefault(); press(k); } });
+addEventListener('keyup', e => { const k = MAP[e.code]; if(k) keys[k] = false; });
+addEventListener('blur', () => { for(const k in keys) keys[k] = false; if(state === 'play') state = 'pause'; });
+cv.addEventListener('pointerdown', () => { if(state !== 'play'){ press('start'); keys.start = false; } });
+document.querySelectorAll('#touch button').forEach(b => {
+  const k = b.dataset.k;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if(state !== 'play') press('start'), keys.start = false; else press(k); });
+  ['pointerup','pointercancel','pointerleave'].forEach(n => b.addEventListener(n, () => keys[k] = false));
+});
+
+// ---------- stav ----------
+let state = 'menu', score, time, level, dog, ball, logs, puddles, bones, squirrel, parts, texts, cam = 0, wait, t = 0, best = 0, overAt = 0;
+try { best = +localStorage.getItem('zlaty-aport-best') || 0; } catch(e){}
+const rnd = (a,b) => a + Math.random() * (b - a);
+
+function reset(){
+  score = 0; time = ROUND_TIME; level = 1; cam = 0; parts = []; texts = [];
+  dog = {x:HOME+70, y:GROUND, vx:0, vy:0, dir:1, run:0, stun:0, boost:0, barkT:0, has:false, wet:0};
+  newRound();
+}
+const reach = () => Math.min(700 + level * 170, 2200);
+
+function newRound(){
+  ball = {x:HOME+10, y:GROUND-90, vx:0, vy:0, mode:'held', r:10};
+  wait = 1.0; squirrel = null;
+  logs = []; puddles = []; bones = [];
+  const end = HOME + reach();
+  for(let x = HOME + 330; x < end; x += rnd(230, 380)){
+    if(level > 1 && Math.random() < .35) puddles.push({x, w:rnd(70,120)});
+    else logs.push({x, hit:false});
+    if(Math.random() < .4) bones.push({x:x + rnd(90,150), y:GROUND - rnd(30,120)});
+  }
+}
+
+function throwBall(){
+  const flight = 1.35 + level * .04, target = reach() * rnd(.75, 1);
+  Object.assign(ball, {x:HOME+15, y:GROUND-100, mode:'air', vx:target / flight, vy:-520});
+  // gravitace tak, aby míček dopadl na zem přibližně za dobu letu
+  ball.gy = 2 * (520 * flight + 90) / (flight * flight);
+  if(level >= 2) squirrel = {x:HOME + target + 420, vx:0, mode:'wait', delay:rnd(1.6, 2.4), has:false, run:0};
+  sfx.throw();
+}
+
+function say(x, y, s, color='#fff'){ texts.push({x, y, s, color, life:1.1}); }
+function burst(x, y, color, n=10){
+  for(let i=0;i<n;i++) parts.push({x, y, vx:rnd(-130,130), vy:rnd(-220,-40), life:rnd(.4,.8), color, r:rnd(2,4)});
+}
+
+function update(dt){
+  t += dt;
+  if(pressed.pause && (state === 'play' || state === 'pause')) state = state === 'play' ? 'pause' : 'play';
+  else if(state === 'pause' && pressed.start) state = 'play';
+  else if(state === 'menu' && (pressed.start || pressed.jump)){ reset(); state = 'play'; }
+  else if(state === 'over' && (pressed.start || pressed.jump) && t - overAt > .8){ reset(); state = 'play'; }
+  else if(state === 'play') step(dt);
+  for(const k in pressed) delete pressed[k];
+}
+
+function step(dt){
+  time -= dt;
+  if(time <= 0){
+    time = 0; state = 'over'; overAt = t;
+    if(score > best){ best = score; try { localStorage.setItem('zlaty-aport-best', best); } catch(e){} }
+    return;
+  }
+  if(wait > 0){ wait -= dt; if(wait <= 0 && ball.mode === 'held') throwBall(); }
+
+  // pes
+  dog.stun = Math.max(0, dog.stun - dt);
+  dog.boost = Math.max(0, dog.boost - dt);
+  dog.barkT = Math.max(0, dog.barkT - dt);
+  const onGround = dog.y >= GROUND;
+  const inPuddle = onGround && puddles.some(p => Math.abs(dog.x - p.x) < p.w/2);
+  let max = dog.boost > 0 ? 500 : 340;
+  if(inPuddle) max *= .45;
+  let dir = dog.stun > 0 ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if(dir) dog.dir = dir;
+  dog.vx += (dir * max - dog.vx) * Math.min(1, dt * 9);
+  if(pressed.jump && onGround && dog.stun <= 0){ dog.vy = -620; sfx.jump(); }
+  dog.vy += 1700 * dt;
+  dog.y = Math.min(GROUND, dog.y + dog.vy * dt);
+  if(dog.y >= GROUND) dog.vy = 0;
+  dog.x = Math.max(HOME + 40, Math.min(HOME + reach() + 500, dog.x + dog.vx * dt));
+  dog.run += Math.abs(dog.vx) * dt * .045;
+  if(inPuddle && Math.abs(dog.vx) > 40 && Math.random() < dt * 25) burst(dog.x, GROUND - 4, '#bfe6ff', 2);
+
+  if(pressed.bark && dog.barkT <= 0){
+    dog.barkT = .5; sfx.bark();
+    say(dog.x + dog.dir * 60, dog.y - 80, 'HAF!', '#ffe066');
+    const s = squirrel;
+    if(s && s.mode !== 'flee' && s.mode !== 'wait' && Math.abs(s.x - dog.x) < 280){
+      if(s.has){ s.has = false; ball.mode = 'ground'; ball.x = s.x; ball.y = GROUND - ball.r; ball.vx = ball.vy = 0; }
+      s.mode = 'flee'; score += 5; say(s.x, GROUND - 60, '+5');
+    }
+  }
+
+  // klády
+  for(const l of logs){
+    const near = Math.abs(dog.x - l.x) < 34 && dog.y > GROUND - 26;
+    if(near && !l.hit && Math.abs(dog.vx) > 60){
+      l.hit = true; dog.stun = .7; dog.vx *= -.35; sfx.trip();
+      say(dog.x, dog.y - 80, 'Au!', '#ff8a80');
+      if(dog.has){ dog.has = false; Object.assign(ball, {mode:'air', x:dog.x, y:dog.y-50, vx:-dog.vx, vy:-300, gy:900}); }
+    }
+    if(!near && Math.abs(dog.x - l.x) > 50) l.hit = false;
+  }
+  // kosti
+  bones = bones.filter(b => {
+    if(Math.abs(dog.x - b.x) < 45 && Math.abs(dog.y - 30 - b.y) < 45){
+      dog.boost = 4; score += 2; sfx.bone(); say(b.x, b.y - 10, 'Turbo! +2', '#ffe066'); return false;
+    }
+    return true;
+  });
+
+  // míček
+  const mx = dog.x + dog.dir * 48, my = dog.y - 52;
+  if(ball.mode === 'air'){
+    ball.vy += ball.gy * dt;
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    if(ball.x < HOME + 40){ ball.x = HOME + 40; ball.vx = Math.abs(ball.vx); }
+    if(ball.y > GROUND - ball.r){
+      ball.y = GROUND - ball.r; ball.vy *= -.45; ball.vx *= .4;
+      if(Math.abs(ball.vy) < 70){ ball.mode = 'ground'; ball.vx = ball.vy = 0; }
+    }
+  }
+  if((ball.mode === 'air' || ball.mode === 'ground') && dog.stun <= 0 && Math.hypot(ball.x - mx, ball.y - (ball.mode === 'ground' ? GROUND - 10 : my)) < (ball.mode === 'ground' ? 55 : 36)){
+    const inAir = ball.mode === 'air' && ball.y < GROUND - 45;
+    ball.mode = 'mouth'; dog.has = true; sfx.catch(); burst(mx, my, '#d7f25a');
+    if(inAir && !ball.bonus){ ball.bonus = true; score += 10; say(mx, my - 30, 'Chyceno ve vzduchu! +10', '#d7f25a'); }
+  }
+  if(ball.mode === 'mouth'){ ball.x = mx; ball.y = my + 8; }
+
+  // veverka
+  const s = squirrel;
+  if(s){
+    s.run += dt * 14;
+    if(s.mode === 'wait'){ s.delay -= dt; if(s.delay <= 0) s.mode = 'hunt'; }
+    else if(s.mode === 'hunt'){
+      const sp = Math.min(130 + level * 18, 300);
+      s.vx = Math.sign(ball.x - s.x) * sp; s.x += s.vx * dt;
+      if(ball.mode === 'ground' && Math.abs(s.x - ball.x) < 16){ s.has = true; ball.mode = 'stolen'; s.mode = 'carry'; say(s.x, GROUND - 60, 'Hej!', '#ff8a80'); }
+    } else if(s.mode === 'carry'){
+      s.vx = 150 + level * 10; s.x += s.vx * dt;
+      ball.x = s.x + 14; ball.y = GROUND - 18;
+      if(s.x > HOME + reach() + 550){ say(dog.x, GROUND - 120, 'Veverka utekla s míčkem!', '#ff8a80'); newRound(); }
+    } else { s.vx = 420; s.x += s.vx * dt; if(s.x > cam + W + 80) squirrel = null; }
+  }
+
+  // odevzdání
+  if(dog.has && dog.x < HOME + 85){
+    const pts = 20 + level * 5;
+    score += pts; time = Math.min(99, time + 7); sfx.score();
+    say(HOME + 40, GROUND - 160, `Hodný pes! +${pts}  (+7 s)`, '#ffe066');
+    burst(HOME + 30, GROUND - 100, '#ff6f91', 18);
+    dog.has = false; level++; newRound();
+  }
+
+  cam += (Math.max(0, dog.x - W * (dog.dir > 0 ? .35 : .65)) - cam) * Math.min(1, dt * 4);
+  for(const p of parts){ p.life -= dt; p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  parts = parts.filter(p => p.life > 0);
+  for(const x of texts){ x.life -= dt; x.y -= 30 * dt; }
+  texts = texts.filter(x => x.life > 0);
+}
+
+// ---------- kreslení ----------
+function ell(x, y, rx, ry, color, rot=0){ g.fillStyle = color; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 7); g.fill(); }
+function line(pts, color, w){
+  g.strokeStyle = color; g.lineWidth = w; g.lineCap = g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(pts[0], pts[1]);
+  for(let i=2;i<pts.length;i+=2) g.lineTo(pts[i], pts[i+1]);
+  g.stroke();
+}
+
+function drawDog(x, y, dir, run, moving, air, hasBall){
+  const GOLD = '#e6ac47', DARK = '#c78a2c', LIGHT = '#f4cd7c';
+  ell(x, GROUND + 3, 42 - (GROUND - y) * .12, 6, '#0003');
+  g.save(); g.translate(x, y); g.scale(dir, 1);
+  const bob = moving && !air ? Math.abs(Math.sin(run)) * 3 : 0;
+  g.translate(0, -bob);
+  const leg = (hx, phase, color) => {
+    const a = air ? (hx > 0 ? -.8 : .8) : moving ? Math.sin(run + phase) * .7 : 0;
+    const kx = hx + Math.sin(a) * 14, ky = -30 + Math.cos(a) * 14;
+    const fx = kx + Math.sin(a * .6) * 14, fy = ky + Math.cos(a * .6) * 14;
+    line([hx, -32, kx, ky, fx, fy], color, 10);
+    ell(fx + 3, fy + 1, 7, 4.5, color);
+  };
+  leg(-22, 2.6, DARK); leg(18, .9, DARK);
+  // ocas
+  const wag = Math.sin(t * (moving ? 10 : 16)) * 7;
+  g.strokeStyle = GOLD; g.lineWidth = 11; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-30, -42); g.quadraticCurveTo(-48, -44, -52, -60 + wag); g.stroke();
+  // tělo
+  ell(-3, -38, 34, 19, GOLD);
+  ell(17, -39, 19, 21, GOLD);
+  ell(0, -28, 24, 8, LIGHT);
+  leg(-18, 3.6, GOLD); leg(23, 0, GOLD);
+  // krk a hlava
+  line([20, -44, 32, -60], GOLD, 24);
+  line([21, -47, 34, -48], '#d6362f', 5);
+  ell(30, -44, 4, 4, '#ffd54a');
+  ell(35, -65, 18, 16, GOLD);
+  ell(48, -60, 13, 9, LIGHT);
+  if(!hasBall && !air){ ell(46, -50, 4, 6 + Math.sin(t*9), '#ef7d8e', -.2); }
+  ell(60, -63, 4.5, 4, '#2a1d14');
+  ell(41, -70, 3, 3.4, '#2a1d14'); ell(42, -71, 1, 1, '#fff');
+  line([37, -76, 45, -76], DARK, 2);
+  ell(25, -62, 8, 15, DARK, .3 + (moving ? Math.sin(run) * .15 : 0));
+  g.restore();
+}
+
+function drawBall(x, y){
+  ell(x, y, 10, 10, '#c8e63c');
+  g.strokeStyle = '#fff'; g.lineWidth = 1.8;
+  g.beginPath(); g.arc(x - 11, y, 9, -.8, .8); g.stroke();
+  g.beginPath(); g.arc(x + 11, y, 9, 2.34, 3.94); g.stroke();
+}
+
+function drawOwner(x){
+  ell(x, GROUND + 3, 26, 5, '#0003');
+  line([x-9, GROUND-4, x-5, GROUND-55], '#34507a', 12);
+  line([x+11, GROUND-4, x+5, GROUND-55], '#34507a', 12);
+  line([x, GROUND-58, x, GROUND-100], '#d9534f', 28);
+  ell(x, GROUND-126, 15, 16, '#f1c29b');
+  ell(x-2, GROUND-137, 17, 9, '#6b4226');
+  ell(x+7, GROUND-126, 2, 2.5, '#222');
+  const hand = ball.mode === 'held' ? [x+22, GROUND-108 - Math.sin(t*8)*6] : [x+26, GROUND-75];
+  line([x+4, GROUND-95, ...hand], '#f1c29b', 8);
+}
+
+function drawSquirrel(s){
+  const d = s.vx < 0 ? -1 : 1, hop = Math.abs(Math.sin(s.run)) * 8;
+  g.save(); g.translate(s.x, GROUND - hop); g.scale(d, 1);
+  ell(-18, -24, 10, 20, '#a0522d', -.5);
+  ell(0, -12, 14, 10, '#b9652f'); ell(12, -22, 8, 8, '#b9652f');
+  ell(10, -31, 2.5, 5, '#8a4520'); ell(15, -23, 1.8, 1.8, '#111');
+  g.restore();
+}
+
+function hills(color, base, amp, par, step){
+  g.fillStyle = color; g.beginPath(); g.moveTo(0, GROUND);
+  for(let x = 0; x <= W + step; x += 12){
+    const wx = x + cam * par;
+    g.lineTo(x, base - Math.sin(wx / step) * amp - Math.sin(wx / (step * .43)) * amp * .4);
+  }
+  g.lineTo(W, GROUND); g.fill();
+}
+
+function txt(s, x, y, size, color='#fff', align='center'){
+  g.font = `800 ${size}px system-ui,sans-serif`; g.textAlign = align; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = size / 5; g.strokeStyle = '#1d2b36cc';
+  g.strokeText(s, x, y); g.fillStyle = color; g.fillText(s, x, y);
+}
+
+function draw(){
+  g.setTransform(1,0,0,1,0,0);
+  const sky = g.createLinearGradient(0, 0, 0, cv.height);
+  sky.addColorStop(0, '#6fb8ee'); sky.addColorStop(1, '#d8f1fb');
+  g.fillStyle = sky; g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = '#4f9a3c'; g.fillRect(0, offY + GROUND * scale, cv.width, cv.height);
+  g.setTransform(scale, 0, 0, scale, 0, offY);
+
+  ell(W - 70, 70, 30, 30, '#ffe680');
+  for(let i=0;i<6;i++){
+    const span = W + 200, x = ((i * 270 - cam * .1 + t * 8) % span + span) % span - 100, y = 50 + (i * 47) % 90;
+    ell(x, y, 38, 15, '#fffc'); ell(x+22, y-9, 24, 16, '#fffc'); ell(x-20, y-5, 20, 12, '#fffc');
+  }
+  hills('#a9d38a', 290, 30, .2, 130);
+  hills('#83bf63', 330, 18, .45, 90);
+
+  g.save(); g.translate(-cam, 0);
+  const first = Math.floor(cam / 310) - 1;
+  for(let i = first; i < first + W / 310 + 3; i++){
+    const x = i * 310 + (i * 97 % 120);
+    line([x, GROUND, x, GROUND - 80], '#7a5232', 14);
+    ell(x, GROUND - 105, 42, 40, '#3f8a3a'); ell(x - 26, GROUND - 85, 26, 24, '#4a9a42'); ell(x + 27, GROUND - 88, 28, 25, '#4a9a42');
+  }
+  g.fillStyle = '#62b446'; g.fillRect(cam, GROUND, W, 14);
+  for(let x = Math.floor(cam / 37) * 37; x < cam + W; x += 37){
+    line([x, GROUND+2, x+3, GROUND-6], '#62b446', 3);
+    if(x % 5 === 0){ ell(x, GROUND + 30 + x % 23, 4, 4, '#fff'); ell(x, GROUND + 30 + x % 23, 1.5, 1.5, '#ffc107'); }
+  }
+  for(const p of puddles){ ell(p.x, GROUND + 6, p.w/2, 8, '#5aa9e6'); ell(p.x - p.w*.12, GROUND + 4, p.w*.18, 2.5, '#cdeaff'); }
+  for(const l of logs){
+    line([l.x - 14, GROUND - 13, l.x + 12, GROUND - 13], '#8b5a2b', 28);
+    ell(l.x + 14, GROUND - 13, 9, 14, '#d9a86c'); ell(l.x + 14, GROUND - 13, 4, 7, '#b07c45');
+  }
+  for(const b of bones){
+    const y = b.y + Math.sin(t * 4 + b.x) * 4;
+    line([b.x - 11, y, b.x + 11, y], '#fff8e7', 8);
+    for(const dx of [-12, 12]) for(const dy of [-4, 4]) ell(b.x + dx, y + dy, 5, 5, '#fff8e7');
+  }
+  drawOwner(HOME);
+  if(squirrel && squirrel.mode !== 'wait') drawSquirrel(squirrel);
+  drawDog(dog.x, dog.y, dog.dir, dog.run, Math.abs(dog.vx) > 25, dog.y < GROUND - 4, dog.has);
+  if(dog.stun > 0) for(let i=0;i<3;i++) txt('★', dog.x + dog.dir*35 + Math.cos(t*8+i*2.1)*22, dog.y - 92 + Math.sin(t*8+i*2.1)*7, 14, '#ffe066');
+  if(ball.mode === 'held') drawBall(HOME + 26, GROUND - 112 - Math.sin(t*8)*6);
+  else drawBall(ball.x, ball.y);
+  for(const p of parts) ell(p.x, p.y, p.r, p.r, p.color);
+  for(const x of texts) txt(x.s, x.x, x.y, 18, x.color);
+  g.restore();
+
+  // šipka k míčku / k páníčkovi
+  if(state === 'play'){
+    const target = dog.has ? HOME : ball.x, sx = target - cam;
+    if(sx < 0 || sx > W) txt(sx < 0 ? '◀ ' + (dog.has ? 'domů' : 'míček') : 'míček ▶', sx < 0 ? 55 : W - 55, 220, 18, '#ffe066');
+  }
+
+  if(state !== 'menu'){
+    txt(`Body: ${score}`, 16, 28, 22, '#fff', 'left');
+    txt(`Kolo ${level}`, W/2, 28, 20);
+    txt(`⏱ ${Math.ceil(time)}`, W - 16, 28, 22, time < 10 ? '#ff8a80' : '#fff', 'right');
+    if(dog.boost > 0){ g.fillStyle = '#ffe066'; g.fillRect(16, 46, dog.boost * 30, 7); }
+  }
+
+  if(state !== 'play'){
+    g.fillStyle = '#0d1b2a99'; g.fillRect(-1, -offY/scale, W + 2, cv.height/scale);
+    const touch = matchMedia('(pointer:coarse)').matches, go = touch ? 'Ťukni a hraj' : 'Stiskni Enter nebo klikni';
+    if(state === 'menu'){
+      txt('ZLATÝ APORT', W/2, 85, 48, '#ffd166');
+      txt('Přines páníčkovi míček, než vyprší čas!', W/2, 140, 18);
+      txt('Chyť ho ve vzduchu a získej bonus', W/2, 175, 16, '#d7f25a');
+      txt('Klády přeskoč  •  kosti dávají turbo', W/2, 200, 16);
+      txt('Na zlodějskou veverku zaštěkej', W/2, 225, 16);
+      txt(touch ? '◀ ▶ běh   ▲ skok   HAF štěkot' : '← → běh   mezerník skok   X štěkot   P pauza', W/2, 262, 15, '#bfe6ff');
+      txt(go, W/2, 298, 22, '#ffe066');
+    } else if(state === 'pause'){
+      txt('PAUZA', W/2, 180, 42); txt(go, W/2, 240, 20, '#ffe066');
+    } else {
+      txt('Čas vypršel!', W/2, 140, 40, '#ffd166');
+      txt(`Skóre: ${score}`, W/2, 200, 30);
+      txt(`Rekord: ${best}`, W/2, 240, 20, '#d7f25a');
+      txt(go, W/2, 310, 20, '#ffe066');
+    }
+  }
+}
+
+reset();
+// rozehraná hra přežije nahrání nové verze stránky
+window.claude?.hot?.snapshot(() => ({score, time, level, playing: state === 'play' || state === 'pause'}));
+const restore = d => { if(d?.playing){ ({score, time, level} = d); newRound(); state = 'pause'; } };
+window.claude?.hot?.ready ? window.claude.hot.ready(restore) : restore(window.claude?.hot?.data);
+let last = performance.now();
+(function loop(now){
+  const dt = Math.min(.033, Math.max(0, (now - last) / 1000 || 0)); last = now;
+  update(dt); draw();
+  requestAnimationFrame(loop);
+})(last);
+</script>
+</body>
+</html>
