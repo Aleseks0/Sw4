@@ -129,6 +129,17 @@ const MISSIONS = [
     outro: "Bez velitele se mloci rozpadli na západní a východní a pustili se do sebe." },
 ];
 
+// obtížnost násobí počet, zdraví a sílu mloků, zdraví hnízd a délku míru
+const LEVELS = {
+  lehka:    { name: "Lehká",    size: .7,  hp: .8,  dmg: .7,  peace: 1.25 },
+  normalni: { name: "Normální", size: 1,   hp: 1,   dmg: 1,   peace: 1 },
+  tezka:    { name: "Těžká",    size: 1.25, hp: 1,   dmg: 1.08, peace: .85 },
+};
+function withLevel(cfg, level) {
+  const l = LEVELS[level] || LEVELS.normalni;
+  return { ...cfg, scale: cfg.scale * l.size, hpScale: l.hp, dmgScale: l.dmg, peace: Math.round(cfg.peace * l.peace), nestHp: Math.round(cfg.nestHp * l.hp) };
+}
+
 const idx = (x, y) => y * W + x;
 const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 const tileAt = (s, x, y) => inside(Math.floor(x), Math.floor(y)) ? s.tiles[idx(Math.floor(x), Math.floor(y))] : null;
@@ -154,7 +165,8 @@ function newGame(rng = Math.random, cfg = FREE) {
   };
   s.praha = { x: Math.floor(W / 2), y: Math.floor(H / 2) };
   s.tiles[idx(s.praha.x, s.praha.y)].b = { type: "praha", hp: 500, max: 500, cool: 0 };
-  if (cfg.chief) s.newts.push({ x: 4, y: 3.6, hp: 2800, max: 2800, giant: true, boss: true, warrior: false, cool: 0 });
+  const chiefHp = Math.round(2800 * (cfg.hpScale ?? 1));
+  if (cfg.chief) s.newts.push({ x: 4, y: 3.6, hp: chiefHp, max: chiefHp, giant: true, boss: true, warrior: false, cool: 0 });
   say(s, cfg.intro);
   return s;
 }
@@ -303,7 +315,7 @@ function spawnWave(s) {
   if (!alive.length) return;
   s.waves++;
   const size = Math.round((3 + s.waves * 1.4 + s.arms / 25) * s.cfg.scale);
-  const hp = 30 + s.waves * 3 + s.arms / 6;
+  const hp = (30 + s.waves * 3 + s.arms / 6) * (s.cfg.hpScale ?? 1);
   // jedna vlna vychází z jednoho až dvou hnízd
   const from = [alive[Math.floor(s.rng() * alive.length)], alive[Math.floor(s.rng() * alive.length)]];
   const giants = s.cfg.giants ? Math.max(0, Math.floor((s.waves - 3) / 2)) : 0; // od 5. vlny lezou i obři
@@ -391,7 +403,7 @@ function step(s, dt) {
     n.cool = (n.cool || 0) - dt;
     if (n.cool > 0) continue;
     // hnízdo pálí na všechny jednotky v dosahu najednou
-    for (const u of s.units) if (dist(u, n) <= 4.8) { shoot(s, n, u, 6 + s.waves * 1); n.cool = .8; }
+    for (const u of s.units) if (dist(u, n) <= 4.8) { shoot(s, n, u, (6 + s.waves) * (s.cfg.dmgScale ?? 1)); n.cool = .8; }
   }
 
   // hlubinné pumy
@@ -409,7 +421,7 @@ function step(s, dt) {
   for (const m of s.newts) {
     m.cool -= dt;
     const unit = nearest(s.units, m, 1.2);
-    const power = m.giant ? 2.5 : 1;
+    const power = (m.giant ? 2.5 : 1) * (s.cfg.dmgScale ?? 1);
     if (unit) { unit.hp -= (8 + s.arms / 40) * power * dt; continue; }
     // velitel hlídá hnízdo, dokud není napůl zničené
     if (m.boss && s.nests.some(n => n.hp > n.max / 2)) continue;
@@ -1343,8 +1355,8 @@ function world(p) { // pixely -> herní bod na zemi
   return { x: q.x, y: q.z };
 }
 
-function reset(cfg = FREE) {
-  S = newGame(Math.random, cfg); S.guard = guardOn; groups = [new Set(), new Set(), new Set()]; heard.waves = 0; heard.blasts = 0; heard.over = false; msgTimer = 0; sel = new Set(); mode = null; paused = false; shownLog = 0; drag = null; groundSig = decorSig = "";
+function reset(cfg = FREE, lvl = level) {
+  S = newGame(Math.random, { ...withLevel(cfg, lvl), level: lvl }); S.guard = guardOn; groups = [new Set(), new Set(), new Set()]; heard.waves = 0; heard.blasts = 0; heard.over = false; msgTimer = 0; sel = new Set(); mode = null; paused = false; shownLog = 0; drag = null; groundSig = decorSig = "";
   for (const o of models.values()) scene.remove(o.obj);
   models.clear();
   for (const p of particles) scene.remove(p.s);
@@ -1506,14 +1518,49 @@ try { Object.assign(campaign, JSON.parse(localStorage.getItem(SAVE) || "{}")); }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(campaign)); } catch {} };
 let current = -1; // číslo mise, -1 = volná bitva
 
+let level = "normalni";
+try { level = LEVELS[localStorage.getItem("mloci-obtiznost")] ? localStorage.getItem("mloci-obtiznost") : level; } catch {}
+
+// rozehraná hra: jedna pozice, přepisuje se během hraní
+const GAME = "mloci-hra";
+function saveGame() {
+  if (!S || !S.t || S.over) return;
+  const { cfg, rng, shots, ...state } = S;
+  try { localStorage.setItem(GAME, JSON.stringify({ v: 1, mission: current, arms: cfg.arms || 0, level: cfg.level, groups: groups.map(g => [...g]), state })); } catch {}
+}
+const dropGame = () => { try { localStorage.removeItem(GAME); } catch {} };
+function savedGame() {
+  try {
+    const g = JSON.parse(localStorage.getItem(GAME));
+    return g && g.v === 1 && (g.mission < 0 || MISSIONS[g.mission]) ? g : null;
+  } catch { return null; }
+}
+function resume(g) {
+  current = g.mission;
+  reset(current < 0 ? FREE : { ...MISSIONS[current], arms: g.arms }, g.level);
+  Object.assign(S, g.state, { shots: [] });
+  guardOn = S.guard; groups = g.groups.map(ids => new Set(ids));
+  heard.waves = S.waves; heard.blasts = S.blasts;
+  say(S, "Pokračujete v rozehrané hře.");
+}
+setInterval(() => { if (S && !$("dlg").open) saveGame(); }, 3000);
+addEventListener("pagehide", saveGame);
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveGame(); });
+
 const paper = (head, body) => `<div class="news"><small>LIDOVÉ NOVINY</small><h3>${head}</h3>${body}</div>`;
 
 function menu() {
   const started = campaign.mission > 0 && campaign.mission < MISSIONS.length;
-  const buttons = [];
+  const buttons = [], game = savedGame();
+  if (game) buttons.push([`Pokračovat v rozehrané (${game.mission < 0 ? "volná bitva" : "mise " + (game.mission + 1)}, ${LEVELS[game.level]?.name.toLowerCase() || "normální"})`, () => resume(game), "m-resume"]);
   if (started) buttons.push([`Pokračovat v kampani (mise ${campaign.mission + 1})`, () => briefing(campaign.mission)]);
-  buttons.push([started ? "Nová kampaň" : "Kampaň", () => { campaign = { mission: 0, arms: 0 }; save(); briefing(0); }, "m-camp"]);
+  buttons.push([started ? "Nová kampaň" : "Kampaň", () => { campaign = { mission: 0, arms: 0 }; save(); dropGame(); briefing(0); }, "m-camp"]);
   buttons.push(["Volná bitva", () => { current = -1; reset(FREE); }, "dlgOk"]);
+  buttons.push([`Obtížnost: ${LEVELS[level].name}`, () => {
+    const keys = Object.keys(LEVELS); level = keys[(keys.indexOf(level) + 1) % keys.length];
+    try { localStorage.setItem("mloci-obtiznost", level); } catch {}
+    menu();
+  }, "m-level"]);
   show(`<h3>Válka s mloky</h3><p>Strategie na motivy románu Karla Čapka. <b>Kampaň</b> má čtyři mise a zbraně, které mlokům prodáte, se vám v dalších misích vrátí.</p>`, buttons);
 }
 
@@ -1526,6 +1573,7 @@ function briefing(n) {
 }
 
 function showEnd() {
+  dropGame();
   const won = S.over.won, m = current < 0 ? null : MISSIONS[current];
   if (!m) return show(won
     ? `<h3>Vítězství</h3><p>Poslední hnízdo mlčí. Pan Povondra může jít klidně na ryby.</p><p>Trvalo to ${Math.round(S.t)} sekund a ${S.waves} vln.</p>`
@@ -1551,6 +1599,7 @@ const HELP = `<h3>Válka s mloky</h3>
 <p><b>Stavba:</b> vyberte ikonu v panelu a klepněte na pevninu.<br>
 <b>Rozkazy:</b> klepněte na jednotku nebo ji obtáhněte rámečkem, pak klepněte na cíl.<br>
 <b>Velení:</b> Shift + klepnutí na jednotku v panelu verbuje po pěti. <i>Shromaždiště</i> určí, kam noví dojdou. <i>Stráž</i> pošle stojící jednotky samy na mloky poblíž. Klávesy 1–3 vyberou skupinu, Shift + číslo ji uloží.<br>
+<b>Ukládání:</b> rozehraná hra se ukládá sama, v nabídce v ní můžete pokračovat. Obtížnost se volí v nabídce před začátkem.<br>
 <b>Kamera:</b> šipky, kolečko myši, tažení pravým tlačítkem nebo dvěma prsty, klepnutí na radar.<br>
 <b>Ostatní:</b> mezerník = pauza (rozkazy platí i při ní), Esc = zrušit výběr.</p>
 <p><b>Tank</b> potřebuje kasárny i továrnu a zasahuje víc mloků najednou. <b>Hlubinná puma</b> (s loděnicí) ničí mloky i hnízda v kruhu.</p>
@@ -1635,7 +1684,7 @@ $("zin").onclick = () => zoomBy(1.3);
 $("zout").onclick = () => zoomBy(1 / 1.3);
 $("trade").onclick = () => { S.trade = !S.trade; refresh(); };
 $("help").onclick = () => show(HELP, [["Pokračovat"]]);
-$("menu").onclick = menu;
+$("menu").onclick = () => { saveGame(); menu(); };
 $("dlg").addEventListener("cancel", e => e.preventDefault()); // okno se zavírá jen tlačítkem
 addEventListener("keydown", e => {
   if (!S || $("dlg").open) return;
