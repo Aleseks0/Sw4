@@ -73,7 +73,7 @@
 <script src="vendor/assets.js"></script>
 <script id="logic">
 // ---------- herní logika (bez DOM) ----------
-const W = 36, H = 22, PEACE = 90, NEST_HP = 3500;
+const W = 36, H = 22, PEACE = 90, NEST_HP = 3200;
 
 const BUILD = {
   tovarna:  { name:"Továrna",  cost:80,  hp:120, text:"+2 peníze za sekundu" },
@@ -139,6 +139,23 @@ function place(s, type, x, y) {
 const buildings = (s, type) => s.tiles.map((t, i) => ({ t, i })).filter(o => o.t.b && (!type || o.t.b.type === type));
 const centre = i => ({ x: i % W + .5, y: Math.floor(i / W) + .5 });
 
+// kolik místa jednotka zabírá, aby nestály v sobě
+const SPACE = { vojak:.2, tank:.42, clun:.5 };
+// nejbližší volné místo kolem bodu: správný povrch, mimo budovy a dost daleko od ostatních
+function freeSpot(s, kind, from, taken) {
+  const water = UNIT[kind].water, step = SPACE[kind] * 2.2;
+  for (let ring = 0; ring < 40; ring++) {
+    const n = ring ? Math.floor(ring * 2 * Math.PI) : 1;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * 2 * Math.PI, x = from.x + Math.cos(a) * ring * step, y = from.y + Math.sin(a) * ring * step;
+      const t = tileAt(s, x, y);
+      if (!t || t.land === water || t.b) continue;
+      if (taken.every(o => Math.hypot(o.x - x, o.y - y) >= SPACE[kind] + SPACE[o.kind])) return { x, y, kind };
+    }
+  }
+  return null;
+}
+
 function recruit(s, kind) {
   const d = UNIT[kind];
   if (s.over || !canRecruit(s, kind) || s.money < d.cost) return false;
@@ -147,7 +164,7 @@ function recruit(s, kind) {
   const spot = d.water ? around(h.i).find(n => !s.tiles[n].land) : h.i;
   if (spot === undefined) return false;
   s.money -= d.cost;
-  const c = centre(spot);
+  const c = freeSpot(s, kind, centre(spot), s.units) || centre(spot);
   s.units.push({ id: s.nextId++, kind, x: c.x, y: c.y, hp: d.hp, path: [], cool: 0 });
   return true;
 }
@@ -173,7 +190,19 @@ function findPath(s, from, to, water) {
 
 function order(s, units, x, y) {
   if (!inside(Math.floor(x), Math.floor(y))) return;
-  for (const u of units) u.path = findPath(s, u, { x, y }, UNIT[u.kind].water);
+  // místa, kde už stojí nebo kam míří ostatní
+  const taken = s.units.filter(u => !units.includes(u)).map(u => ({ ...(u.path.at(-1) || u), kind: u.kind }));
+  for (const u of units) {
+    const spot = freeSpot(s, u.kind, { x, y }, taken) || { x, y, kind: u.kind };
+    taken.push(spot);
+    u.path = findPath(s, u, spot, UNIT[u.kind].water);
+    // poslední krok vede přesně na přidělené místo, ne doprostřed pole
+    const end = u.path.at(-1) || u;
+    if (idx(Math.floor(end.x), Math.floor(end.y)) === idx(Math.floor(spot.x), Math.floor(spot.y))) {
+      if (u.path.length) u.path.pop();
+      u.path.push({ x: spot.x, y: spot.y });
+    }
+  }
 }
 
 // hlubinná puma: po krátké chvíli vybuchne a zasáhne mloky i hnízda v okolí
