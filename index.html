@@ -14,6 +14,7 @@
   #msg { z-index:1; position:absolute; left:10px; top:8px; right:10px; color:#ffd94a; font-weight:bold; text-shadow:1px 1px 2px #000,0 0 4px #000; pointer-events:none; }
   #stats { z-index:1; position:absolute; left:10px; bottom:8px; display:flex; flex-wrap:wrap; gap:4px; pointer-events:none; }
   #stats span { background:#000b; border:1px solid #7a1f18; padding:3px 9px; }
+  #stats span.short { background:#8a1c10ee; border-color:#ffd94a; }
   #stats b { color:#ffd94a; font-size:15px; }
   #side { display:flex; flex-direction:column; gap:6px; padding:6px; overflow-y:auto; border-left:3px solid #111;
           background:linear-gradient(90deg,#2b2d31,#4a4d53 12%,#33363b 88%,#1c1d20); }
@@ -107,6 +108,7 @@ const BUILD = {
   kasarna:  { name:"Kasárny",  cost:70,  hp:200, text:"umožní verbovat vojáky" },
   lodenice: { name:"Loděnice", cost:100, hp:200, coast:true, text:"umožní stavět čluny, jen na pobřeží" },
   delo:     { name:"Dělo",     cost:60,  hp:150, range:4.5, dmg:14, text:"samo pálí na mloky" },
+  elektrarna: { name:"Elektrárna", cost:90, hp:180, text:"dodává proud (+12) továrnám, dělům a dalším budovám" },
   silo:     { name:"Silo",     cost:180, hp:250, text:"sem harvestr vozí uhlí; první harvestr dostanete k silu zdarma" },
   hraz:     { name:"Hráz",     cost:15,  coast:true, text:"pobřeží vydrží mnohem déle" },
 };
@@ -122,6 +124,13 @@ const UNIT = {
 // uhlí: ložiska vedle Prahy jsou chudší, vzdálenější bohatší (a nebezpečnější)
 const HARVEST = { capacity: 50, rate: 8, limit: 3 };
 const DEPOSITS = [[13, 8, 400], [22, 13, 400], [10, 13, 700], [25, 6, 700]];
+// proud: Praha má vlastní, zbytek musí dodat elektrárny
+const POWER = { praha: 8, elektrarna: 12, tovarna: -3, kasarna: -1, lodenice: -2, delo: -3, silo: -2 };
+function power(s) {
+  let made = 0, used = 0;
+  for (const t of s.tiles) if (t.b) { const p = POWER[t.b.type] || 0; if (p > 0) made += p; else used -= p; }
+  return { made, used, short: used > made };
+}
 const BOMB = { cost:150, cooldown:25, delay:1.6, radius:2.2, dmg:150, nest:350 };
 const canRecruit = (s, kind) => UNIT[kind].needs.every(n => buildings(s, n).length);
 
@@ -135,7 +144,7 @@ const FREE = {
 };
 const MISSIONS = [
   { ...FREE, title: "Perly z Tana Masa", goal: "money", target: 1600, peace: 60, period: 36, scale: .35, rate: 7, armsRate: .3,
-    giants: false, factories: 4, build: ["tovarna", "kasarna", "silo", "delo", "hraz"], units: ["vojak", "harvestr"], bombs: false, trade: "Perly za nože",
+    giants: false, factories: 4, build: ["tovarna", "elektrarna", "kasarna", "silo", "delo", "hraz"], units: ["vojak", "harvestr"], bombs: false, trade: "Perly za nože",
     story: "Kapitán van Toch našel mloky, kteří nosí perly. Chtějí za ně nože. Obchod je rychlá cesta k penězům, jen co s těmi noži budou dělat příště?",
     task: "Nashromážděte <b>1600</b> peněz a ubraňte Prahu před divokými mloky. Stavte silo u uhlí, harvestr vydělá víc než továrna.",
     intro: "Van Toch vyložil první bednu perel. Stavějte kasárny, dokud je klid.", war: "Divocí mloci lezou na břeh!",
@@ -438,7 +447,10 @@ function step(s, dt) {
   if (s.over) return;
   s.t += dt;
 
-  let income = 3 + buildings(s, "tovarna").length * 2;
+  const short = power(s).short; // bez proudu: továrny napůl, děla pomalu
+  if (short && !s.short) say(s, "Nedostatek proudu! Děla pálí pomalu a továrny jedou napůl. Postavte elektrárnu.");
+  s.short = short;
+  let income = 3 + buildings(s, "tovarna").length * (short ? 1 : 2);
   if (s.trade) { income += s.cfg.rate; s.arms += s.cfg.armsRate * dt; }
   s.money += income * dt;
 
@@ -480,7 +492,7 @@ function step(s, dt) {
     t.b.cool -= dt;
     if (t.b.cool > 0) continue;
     const p = centre(i), target = nearest(s.newts, p, d.range);
-    if (target) { shoot(s, p, target, d.dmg); t.b.cool = .8; }
+    if (target) { shoot(s, p, target, d.dmg); t.b.cool = short && t.b.type === "delo" ? 2.4 : .8; }
   }
 
   // hnízda se brání
@@ -738,6 +750,36 @@ function makeGunTurret() {
   return g;
 }
 
+// ----- uhelná elektrárna: strojovna, dva komíny, chladicí věž a trafo -----
+function makePowerPlant() {
+  const g = new THREE.Group();
+  const brick = "#a9533a", trim = "#d8c8a8", slate = "#3d464d", concrete = "#b9b5aa", steel = "#565d63";
+  box(g, "#77705f", 0, 0, 0, .98, .035, .98);
+  // strojovna se sedlovou střechou a vysokými okny
+  box(g, brick, -.14, .035, .12, .58, .26, .34); box(g, trim, -.14, .295, .12, .61, .02, .37);
+  for (const side of [-1, 1]) box(g, slate, -.14, .355, .12 + side * .085, .59, .018, .2).rotation.x = side * .6;
+  box(g, slate, -.14, .315, .12, .57, .08, .16);
+  for (let k = 0; k < 4; k++) win(g, -.35 + k * .14, .08, .29, .065, .17);
+  win(g, .15, .08, .12, .08, .17, "x");
+  for (const x of [-.33, -.14]) { // komíny s pruhy
+    part(g, "cyl", brick, x, .44, -.24, .12, .82, .12);
+    for (const y of [.74, .82]) part(g, "cyl", trim, x, y, -.24, .128, .035, .128);
+    part(g, "cyl", "#1c1c1c", x, .855, -.24, .09, .012, .09);
+  }
+  // chladicí věž: dole i nahoře širší
+  [.34, .3, .265, .24, .228, .235, .252].forEach((w, k) => part(g, "cyl", concrete, .26, .075 + k * .078, -.2, w, .08, w));
+  part(g, "cyl", "#2e3436", .26, .586, -.2, .215, .012, .215);
+  // transformátor s izolátory a vedením
+  for (const x of [.24, .39]) {
+    box(g, steel, x, .035, .27, .11, .14, .13);
+    for (const z of [.235, .305]) { part(g, "cyl", "#e8e2d0", x, .215, z, .025, .08, .025); part(g, "ball", "#c9a43a", x, .26, z, .03, .03, .03); }
+  }
+  for (const z of [.235, .305]) strut(g, "#23262a", [.24, .26, z], [.39, .26, z], .008);
+  strut(g, steel, [.45, .035, .42], [.45, .5, .42], .022); strut(g, steel, [.39, .47, .42], [.51, .47, .42], .018);
+  part(g, "ball", "#ffd94a", .45, .515, .42, .04, .04, .04, LIT);
+  return g;
+}
+
 function buildingModel(type) {
   const g = new THREE.Group();
   const add = (o, x = 0, y = 0, z = 0) => { o.position.set(x, y, z); g.add(o); return o; };
@@ -751,7 +793,10 @@ function buildingModel(type) {
     for (const [x, z] of [[-.4, .36], [-.3, .42]]) crate(extra, x, z, .09);
     add(compact(extra));
   } else if (type === "lodenice") add(prop("shipyard", 1.25), 0, .02);
-  else if (type === "delo") {
+  else if (type === "elektrarna") {
+    add(compact(makePowerPlant()));
+    group(g, "smoke", -.33, .9, -.24);
+  } else if (type === "delo") {
     add(compact(makeGunBase()));
     const turret = compact(makeGunTurret()); turret.name = "turret";
     add(turret, 0, .21).scale.setScalar(1.15);
@@ -1472,6 +1517,7 @@ function sync(dt) {
     o.obj.position.set(x, 0, z);
     if (t.b.type === "praha") o.obj.scale.setScalar(1.3);
     if (u.flag) u.flag.rotation.y = Math.sin(clock * 5) * .35;
+    if (t.b.type === "elektrarna" && dt && Math.random() < dt * 4) particle(x + .26, .62, z - .2, "#f2f2f2", .2, .08, .28, 0, 2, .45, .25);
     if (u.smoke && dt && Math.random() < dt * 5) particle(x + u.smoke.x, u.smoke.y, z + u.smoke.z, "#c8c8c8", .1, .15, .45, 0, 2.2, .5, .25);
     if (u.turret) {
       const n = nearest(S.newts, { x, y: z }, BUILD.delo.range);
@@ -1936,6 +1982,7 @@ const HELP = `<h3>Válka s mloky</h3>
 <p>Mloci se prokopávají ku <b>Praze</b>. <b>Vyhrajete</b>, když torpédovými čluny zničíte všechna čtyři hnízda v rozích mapy. <b>Prohrajete</b>, když padne Praha.</p>
 <p><b>Stavba:</b> vyberte ikonu v panelu a klepněte na pevninu.<br>
 <b>Rozkazy:</b> klepněte na jednotku nebo ji obtáhněte rámečkem, pak klepněte na cíl.<br>
+<b>Proud:</b> budovy spotřebovávají elektřinu (dole <i>spotřeba / výroba</i>). Když chybí, děla pálí třikrát pomaleji a továrny vydělávají polovic. Pomůže <i>elektrárna</i>.<br>
 <b>Uhlí:</b> postavte <i>silo</i> poblíž černých ložisek, harvestr k němu dostanete zdarma a sám vozí peníze. Vyberte ho a klepněte na jiné ložisko, když ho chcete přesunout. Hlídejte ho před mloky.<br>
 <b>Velení:</b> Ctrl + číslo (1–5) uloží skupinu, číslo ji vybere, dvojí stisk na ni skočí kamerou, Shift + číslo ji přidá. Dvojklik na jednotku vybere všechny stejné, Shift + klepnutí přidává. <i>A</i> celá armáda, <i>S</i> stát, <i>G</i> stráž, <i>H</i> Praha. Shift + klepnutí v panelu verbuje po pěti, <i>Shromaždiště</i> určí, kam noví dojdou.<br>
 <b>Ukládání:</b> rozehraná hra se ukládá sama, v nabídce v ní můžete pokračovat. Obtížnost se volí v nabídce před začátkem.<br>
@@ -1967,7 +2014,7 @@ function cameo(parent, id, name, cost, title, image, onclick, state) {
   $(parent).appendChild(b);
   updaters.push(() => state(b));
 }
-const ICON = { praha:[1.5,.95], tovarna:[.95,.5], kasarna:[.82,.3], lodenice:[.95,.35], delo:[.72,.28,-.6], hraz:[.75,.1], silo:[.95,.35] };
+const ICON = { praha:[1.5,.95], tovarna:[.95,.5], kasarna:[.82,.3], lodenice:[.95,.35], delo:[.72,.28,-.6], hraz:[.75,.1], silo:[.95,.35], elektrarna:[.82,.32] };
 const UNIT_ICON = { vojak:[.68,.44,-.3], clun:[.82,.24,.25], tank:[.7,.2,-.4], plamen:[.68,.44,-.3], houfnice:[.75,.3,-.4], vzducholod:[1,.3,-.35], harvestr:[.85,.22,-.5] };
 function makeIcons() {
 for (const [k, d] of Object.entries(BUILD))
@@ -2155,6 +2202,8 @@ function refresh() {
   $("stats").innerHTML = `<span>${goal}</span><span>${timer}</span>`
     + `<span>Mloci <b>${S.newts.length}</b></span>`
     + `<span>Výzbroj mloků <b>${Math.floor(S.arms)}</b></span>`;
+  const el = power(S);
+  $("stats").innerHTML += `<span${el.short ? ' class="short"' : ""}>Proud <b>${el.used} / ${el.made}</b></span>`;
   const chosen = S.units.filter(u => sel.has(u.id));
   if (chosen.length) $("stats").innerHTML += `<span>Vybráno: <b>${Object.entries(UNIT).map(([k, d]) => [d.name, chosen.filter(u => u.kind === k).length]).filter(x => x[1]).map(([n, c]) => `${c}× ${n}`).join(", ")}</b></span>`;
   updaters.forEach(f => f());
