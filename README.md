@@ -1,9 +1,10 @@
 # Válka s mloky
 
-Tahová strategie v prohlížeči na motivy románu Karla Čapka.
+Hra v prohlížeči na motivy románu Karla Čapka. Žádná instalace.
 
-**Spuštění:** otevřete `index.html` v prohlížeči. Není potřeba nic instalovat.
+- `index.html` – strategie v reálném čase (izometrický pohled)
+- `tahova.html` – původní tahová verze
 
-**Cíl:** vydržet 24 let, nebo mloky rozeštvat. Prohrajete, když voda pohltí Prahu nebo zbude méně než 45 % pevniny.
+**Cíl (reálný čas):** torpédovými čluny zničit všechna čtyři hnízda mloků a neztratit Prahu.
 
-**Ovládání:** tlačítky zapínáte obchod a opatření, klepnutím na pobřeží stavíte hráze, „Další rok“ posune čas.
+**Ovládání:** stavbu vyberete v bočním panelu a umístíte klepnutím. Jednotky vyberete klepnutím nebo rámečkem a klepnutím na cíl je pošlete. Šipky, kolečko a tažení pravým tlačítkem (nebo dva prsty) hýbou kamerou, mezerník je pauza.

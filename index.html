@@ -3,310 +3,956 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Válka s mloky – hra</title>
+<title>Válka s mloky – strategie v reálném čase</title>
 <style>
-  :root { --paper:#efe6d2; --ink:#23201a; --red:#9b2d20; --sea:#2e5e6e; --land:#c9b47c; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.45 Georgia,"Times New Roman",serif; }
-  .wrap { max-width:1040px; margin:0 auto; padding:14px; }
-  h1 { margin:0; text-align:center; font-size:clamp(28px,6vw,46px); letter-spacing:2px; text-transform:uppercase; }
-  .sub { text-align:center; font-style:italic; border-bottom:4px double var(--ink); padding-bottom:8px; margin-bottom:12px; }
-  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(104px,1fr)); gap:6px; margin-bottom:12px; }
-  .stat { border:1px solid var(--ink); padding:4px 8px; text-align:center; }
-  .stat b { display:block; font-size:22px; }
-  .stat span { font-size:12px; text-transform:uppercase; }
-  .main { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:14px; }
-  @media (max-width:760px) { .main { grid-template-columns:1fr; } }
-  #map { display:grid; grid-template-columns:repeat(14,1fr); gap:1px; background:#1f4450; border:3px solid var(--ink); }
-  .t { aspect-ratio:1; border:0; padding:0; background:var(--sea); font-size:clamp(11px,2.4vw,22px); line-height:1; color:var(--ink); }
-  .t.land { background:var(--land); }
-  .t.coast { box-shadow:inset 0 0 0 2px #7d6a39; cursor:pointer; }
-  .t.coast:hover { filter:brightness(1.15); }
-  .t.dam1 { background:#8d8a80; }
-  .t.dam2 { background:#5f5d57; }
-  .t.hit { animation:hit 1.4s ease-out; }
-  @keyframes hit { from { background:var(--red); } }
-  .legend { font-size:13px; margin-top:4px; }
-  h2 { font-size:17px; margin:12px 0 6px; border-bottom:1px solid var(--ink); text-transform:uppercase; }
-  button.act { display:block; width:100%; text-align:left; margin:0 0 5px; padding:7px 9px; font:inherit; color:var(--ink); background:#fbf6e9; border:1px solid var(--ink); cursor:pointer; }
-  button.act small { display:block; font-size:13px; opacity:.8; }
-  button.act:disabled { opacity:.45; cursor:default; }
-  button.act[aria-pressed="true"] { background:var(--ink); color:var(--paper); }
-  #next { font-size:19px; text-align:center; background:var(--red); color:#fff; }
-  #news { border:1px solid var(--ink); padding:4px 12px; background:#fbf6e9; margin-top:12px; }
-  #news p { margin:6px 0; }
-  dialog { max-width:560px; background:var(--paper); color:var(--ink); border:4px double var(--ink); padding:18px 22px; }
-  dialog::backdrop { background:rgba(20,30,34,.75); }
-  dialog h3 { margin-top:0; font-size:26px; text-align:center; }
+  html,body { height:100%; }
+  body { margin:0; background:#000; color:#e8e2d0; font:13px/1.3 "Trebuchet MS",Verdana,sans-serif; user-select:none; overflow:hidden; }
+  #app { display:grid; grid-template-columns:minmax(0,1fr) 232px; grid-template-rows:minmax(0,1fr); height:100vh; height:100dvh; }
+  #view { position:relative; overflow:hidden; }
+  #cv { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; }
+  #msg { position:absolute; left:10px; top:8px; right:10px; color:#ffd94a; font-weight:bold; text-shadow:1px 1px 2px #000,0 0 4px #000; pointer-events:none; }
+  #stats { position:absolute; left:10px; bottom:8px; display:flex; flex-wrap:wrap; gap:4px; pointer-events:none; }
+  #stats span { background:#000b; border:1px solid #7a1f18; padding:3px 9px; }
+  #stats b { color:#ffd94a; font-size:15px; }
+  #side { display:flex; flex-direction:column; gap:6px; padding:6px; overflow-y:auto; border-left:3px solid #111;
+          background:linear-gradient(90deg,#2b2d31,#4a4d53 12%,#33363b 88%,#1c1d20); }
+  #money { position:sticky; top:0; z-index:1; flex:none; background:#0a0a0a; border:2px inset #777; color:#ffd94a; text-align:center; font:bold 22px "Courier New",monospace; padding:2px; }
+  #radar { width:100%; background:#000; border:3px ridge #9a2a20; cursor:pointer; flex:none; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+  h2 { margin:2px 0 0; font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#ff6a50; }
+  button { font:inherit; color:#e8e2d0; background:linear-gradient(#5a5e66,#2a2c30); border:2px outset #80848c; padding:4px 5px; cursor:pointer; }
+  button:active, button[aria-pressed="true"] { border-style:inset; background:linear-gradient(#5c1712,#9a2a20); }
+  button:disabled { opacity:.4; cursor:default; }
+  .cameo { padding:0; position:relative; background:#151a20; }
+  .cameo canvas { display:block; width:100%; height:auto; }
+  .cameo span { display:block; font-size:11px; padding:1px 0 2px; background:#000a; }
+  .cameo i { position:absolute; right:3px; top:2px; font-style:normal; font-weight:bold; font-size:11px; color:#ffd94a; text-shadow:1px 1px 1px #000; }
+  dialog { max-width:540px; color:#e8e2d0; background:linear-gradient(#3a3d43,#1d1f22); border:4px ridge #9a2a20; padding:18px 22px; font-size:15px; }
+  dialog::backdrop { background:#000b; }
+  dialog h3 { margin-top:0; font-size:24px; text-align:center; color:#ff6a50; text-transform:uppercase; letter-spacing:2px; }
+  dialog button { padding:8px 24px; display:block; margin:0 auto; }
+  @media (max-width:700px) {
+    #app { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,52fr) minmax(0,48fr); }
+    #side { border-left:0; border-top:3px solid #111; }
+    .grid { grid-template-columns:repeat(4,1fr); }
+    #radar { max-width:200px; align-self:center; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Válka s mloky</h1>
-  <div class="sub">tahová strategie na motivy románu Karla Čapka</div>
-  <div class="stats" id="stats"></div>
-  <div class="main">
-    <div>
-      <div id="map" aria-label="mapa pevniny"></div>
-      <div class="legend">★ Praha · ■ město (vynáší peníze) · šedé pole = hráz · klepnutím na pobřeží postavíte nebo zesílíte hráz (<span id="damCost"></span> mil.)</div>
-      <div id="news" aria-live="polite"></div>
+<div id="app">
+  <div id="view">
+    <canvas id="cv"></canvas>
+    <div id="msg" aria-live="polite"></div>
+    <div id="stats"></div>
+  </div>
+  <div id="side">
+    <div id="money"></div>
+    <canvas id="radar" width="216" height="132" aria-label="radar"></canvas>
+    <h2>Stavby</h2><div class="grid" id="build"></div>
+    <h2>Jednotky</h2><div class="grid" id="train"></div>
+    <div class="grid" id="units"></div>
+    <div class="grid">
+      <button id="pause">Pauza</button><button id="speed">Rychlost 1×</button>
+      <button id="zin">Přiblížit +</button><button id="zout">Oddálit −</button>
     </div>
-    <div>
-      <button class="act" id="next">Další rok ▶</button>
-      <h2>Obchod s mloky</h2>
-      <div id="trade"></div>
-      <h2>Opatření</h2>
-      <div id="actions"></div>
-      <button class="act" id="help">Jak se hraje</button>
-    </div>
+    <button id="trade">Obchodovat s mloky</button>
+    <button id="help">Jak se hraje</button>
   </div>
 </div>
-<dialog id="dlg"><div id="dlgBody"></div><button class="act" id="dlgOk">Pokračovat</button></dialog>
+<dialog id="dlg"><div id="dlgBody"></div><button id="dlgOk">Hrát</button></dialog>
 
 <script id="logic">
 // ---------- herní logika (bez DOM) ----------
-const MAP = [
-  "..............",
-  "...###...##...",
-  "..#C####C###..",
-  ".############.",
-  ".##C###P####..",
-  "..##########C.",
-  "..#########...",
-  ".#C###.##C#...",
-  "..##....###...",
-  "..............",
-];
-const W = 14, H = 10, DAM_COST = 6, LAST_YEAR = 24, WAR_YEAR = 9;
+const W = 36, H = 22, PEACE = 90, NEST_HP = 3500;
 
-const TRADE = {
-  perly:     { name:"Perly za nože",          from:1, money:8,  growth:4,  arms:0, text:"Mloci loví perly, vy jim dáváte nože a harpuny." },
-  prace:     { name:"Mločí práce (Syndikát)", from:4, money:14, growth:12, arms:1, text:"Levní dělníci na stavbách pod hladinou." },
-  trhaviny:  { name:"Dodávky třaskavin",      from:6, money:20, growth:4,  arms:6, text:"Skvělý obchod. Co by se tak mohlo stát?" },
+const BUILD = {
+  tovarna:  { name:"Továrna",  cost:80,  hp:120, text:"+2 peníze za sekundu" },
+  kasarna:  { name:"Kasárny",  cost:70,  hp:200, text:"umožní verbovat vojáky" },
+  lodenice: { name:"Loděnice", cost:100, hp:200, coast:true, text:"umožní stavět čluny, jen na pobřeží" },
+  delo:     { name:"Dělo",     cost:60,  hp:150, range:4.5, dmg:14, text:"samo pálí na mloky" },
+  hraz:     { name:"Hráz",     cost:15,  coast:true, text:"pobřeží vydrží mnohem déle" },
+};
+const UNIT = {
+  vojak: { name:"Voják", cost:25, hp:80,  speed:2.2, range:2.6, dmg:12, needs:"kasarna",  water:false },
+  clun:  { name:"Člun",  cost:60, hp:160, speed:3.0, range:3.6, dmg:22, needs:"lodenice", water:true },
 };
 
-const ACTIONS = {
-  flotila:    { name:"Torpédové čluny",        cost:25, from:3, text:"Stálá flotila: každý útok je slabší o 1 úder." },
-  pumy:       { name:"Hlubinné pumy",          cost:18, from:WAR_YEAR, text:"Jednorázově zničí pětinu mloků." },
-  konference: { name:"Konference ve Vaduzu",   cost:20, from:5, text:"Ostatní státy omezí své dodávky mlokům. Jednou ročně." },
-  primeri:    { name:"Jednat s Chief Salamandrem", cost:30, from:WAR_YEAR, text:"Letos žádný útok. Mloci ale dostanou zbraně." },
-  rozkol:     { name:"Rozeštvat mloky",        cost:60, from:WAR_YEAR, text:"Východní mloci proti západním. Další krok až po 5 letech, třetí válku ukončí." },
+const idx = (x, y) => y * W + x;
+const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+const tileAt = (s, x, y) => inside(Math.floor(x), Math.floor(y)) ? s.tiles[idx(Math.floor(x), Math.floor(y))] : null;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const around = i => {
+  const x = i % W, y = Math.floor(i / W);
+  return [[x-1,y],[x+1,y],[x,y-1],[x,y+1]].filter(p => inside(p[0], p[1])).map(p => idx(p[0], p[1]));
 };
+const isCoast = (s, i) => s.tiles[i].land && around(i).some(n => !s.tiles[n].land);
 
 function newGame(rng = Math.random) {
-  const tiles = MAP.join("").split("").map(c => ({ land: c !== ".", city: c === "C", prague: c === "P", dam: 0 }));
-  return {
-    rng, tiles, year: 1, money: 20, newts: 5, arms: 0, supply: 10, fleet: 0, split: 0, splitReady: 0,
-    trade: { perly:false, prace:false, trhaviny:false }, used: {}, truce: false,
-    over: null, hits: [], total: tiles.filter(t => t.land).length,
-    news: ["Kapitán van Toch našel u ostrova Tana Masa zvláštní mloky. Jsou učenliví a mají rádi perlorodky. Pan Povondra ho pustil k továrníku Bondymu."],
+  const tiles = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const nx = (x + .5 - W / 2) / (W * .40), ny = (y + .5 - H / 2) / (H * .39);
+    const a = Math.atan2(ny, nx);
+    const edge = 1 + .13 * Math.sin(3 * a + 1) + .09 * Math.sin(7 * a);
+    tiles.push({ land: Math.hypot(nx, ny) < edge, hp: 40, dam: false, b: null });
+  }
+  const s = {
+    rng, tiles, t: 0, money: 220, trade: false, arms: 0, wave: PEACE, waves: 0,
+    newts: [], units: [], shots: [], over: null, log: [], nextId: 1,
+    nests: [[2, 2], [W - 2, 2], [2, H - 2], [W - 2, H - 2]].map(([x, y]) => ({ x, y, hp: NEST_HP })),
   };
+  s.praha = { x: Math.floor(W / 2), y: Math.floor(H / 2) };
+  s.tiles[idx(s.praha.x, s.praha.y)].b = { type: "praha", hp: 500, max: 500, cool: 0 };
+  say(s, "Kapitán van Toch přivedl mloky na scénu. Máte chvíli míru: stavějte.");
+  return s;
 }
 
-const neighbours = i => {
-  const x = i % W, y = Math.floor(i / W), out = [];
-  if (x > 0) out.push(i - 1);
-  if (x < W - 1) out.push(i + 1);
-  if (y > 0) out.push(i - W);
-  if (y < H - 1) out.push(i + W);
-  return out;
-};
-const isCoast = (s, i) => s.tiles[i].land && neighbours(i).some(n => !s.tiles[n].land);
-const landShare = s => s.tiles.filter(t => t.land).length / s.total;
-const income = s => 4 + s.tiles.filter(t => t.land && (t.city || t.prague)).length * 2
-  + Object.keys(TRADE).reduce((a, k) => a + (s.trade[k] ? TRADE[k].money : 0), 0);
-const attackStrength = s => s.year < WAR_YEAR ? 0
-  : Math.max(0, Math.round(1 + s.newts / 45 + s.arms / 14) - s.fleet);
+function say(s, text) { s.log.push(text); }
 
-function buildDam(s, i) {
-  if (s.over || !isCoast(s, i) || s.money < DAM_COST || s.tiles[i].dam >= 2) return false;
-  s.money -= DAM_COST;
-  s.tiles[i].dam++;
-  return true;
-}
-
-function toggleTrade(s, k) {
-  if (s.over || s.year < TRADE[k].from) return false;
-  s.trade[k] = !s.trade[k];
-  return true;
-}
-
-function canAct(s, k) {
-  const a = ACTIONS[k];
-  return !s.over && s.year >= a.from && s.money >= a.cost && !s.used[k]
-    && !(k === "rozkol" && s.year < s.splitReady) && !(k === "flotila" && s.fleet >= 3) && !(k === "konference" && s.supply <= 0);
-}
-
-function act(s, k) {
-  if (!canAct(s, k)) return false;
-  s.money -= ACTIONS[k].cost;
-  s.used[k] = true;
-  if (k === "flotila") s.fleet++;
-  if (k === "pumy") s.newts = Math.round(s.newts * 0.8);
-  if (k === "konference") s.supply = Math.max(0, s.supply - 4);
-  if (k === "primeri") { s.truce = true; s.arms += 6; }
-  if (k === "rozkol") {
-    s.split++;
-    s.splitReady = s.year + 5;
-    if (s.split >= 3) end(s, true, "rozkol");
+function place(s, type, x, y) {
+  const d = BUILD[type], t = tileAt(s, x, y), i = idx(Math.floor(x), Math.floor(y));
+  if (s.over || !d || !t || !t.land || s.money < d.cost) return false;
+  if (d.coast && !isCoast(s, i)) return false;
+  if (type === "hraz") {
+    if (t.dam) return false;
+    t.dam = true; t.hp = 200;
+  } else {
+    if (t.b) return false;
+    t.b = { type, hp: d.hp, max: d.hp, cool: 0 };
   }
+  s.money -= d.cost;
   return true;
 }
 
-function end(s, won, why) { s.over = { won, why }; }
+const buildings = (s, type) => s.tiles.map((t, i) => ({ t, i })).filter(o => o.t.b && (!type || o.t.b.type === type));
+const centre = i => ({ x: i % W + .5, y: Math.floor(i / W) + .5 });
 
-// Voda ukousne jedno pole pobřeží. Mloci se tlačí ku Praze.
-function strike(s) {
-  const prague = s.tiles.findIndex(t => t.prague);
-  const coast = s.tiles.map((_, i) => i).filter(i => isCoast(s, i));
-  if (!coast.length) return;
-  const weights = coast.map(i => {
-    const d = Math.abs(i % W - prague % W) + Math.abs(Math.floor(i / W) - Math.floor(prague / W));
-    return 1 / (1 + d * 0.35);
-  });
-  let r = s.rng() * weights.reduce((a, b) => a + b, 0), n = 0;
-  while (n < coast.length - 1 && (r -= weights[n]) > 0) n++;
-  const i = coast[n], t = s.tiles[i];
-  s.hits.push(i);
-  if (t.dam > 0) { t.dam--; return; }
-  t.land = false;
-  if (t.prague) end(s, false, "praha");
-  else if (t.city) s.news.push("Další velké město zmizelo pod hladinou.");
+function recruit(s, kind) {
+  const d = UNIT[kind];
+  const home = buildings(s, d.needs);
+  if (s.over || !home.length || s.money < d.cost) return false;
+  const h = home[Math.floor(s.rng() * home.length)];
+  const spot = d.water ? around(h.i).find(n => !s.tiles[n].land) : h.i;
+  if (spot === undefined) return false;
+  s.money -= d.cost;
+  const c = centre(spot);
+  s.units.push({ id: s.nextId++, kind, x: c.x, y: c.y, hp: d.hp, path: [], cool: 0 });
+  return true;
 }
 
-const HEADLINES = {
-  2: "Perly z Tichomoří zaplavují trh. Akcionáři jsou nadšeni.",
-  4: "Vzniká Salamander Syndicate. Mlok už není kuriozita, ale pracovní síla.",
-  6: "Mloci žádají trhaviny na prohlubování zátok. Objednávky jsou mimořádně výhodné.",
-  8: "Pan Povondra vystřihuje z novin zprávy o mlocích. Říká, že do Čech se nedostanou – nemáme moře.",
-  9: "VÁLKA! Z rozhlasu se ozývá skřehotavý hlas: „Haló, lidé! Potřebujeme mělčiny. Vaše pevniny rozbijeme.“",
-  15: "Mloci postupují proti proudu řek. Rybáři hlásí mloka v Hamburku i v Terstu.",
-  20: "Mezi mloky se mluví o dvou národech, západním a východním.",
-};
-
-function nextYear(s) {
-  if (s.over) return;
-  s.news = [];
-  s.hits = [];
-  s.money += income(s);
-  let growth = s.supply, arms = s.supply / 4;
-  for (const k in TRADE) if (s.trade[k]) { growth += TRADE[k].growth; arms += TRADE[k].arms; }
-  s.newts = Math.round(s.newts * 1.06 + growth);
-  s.arms = Math.round(s.arms + arms);
-
-  if (s.truce) s.news.push("Příměří: tento rok je na pobřeží klid. Mloci zbrojí.");
-  else {
-    const force = attackStrength(s);
-    for (let n = 0; n < force && !s.over; n++) strike(s);
-    if (force) s.news.push(`Mloci zaútočili: ${force}× zásah do pobřeží.`);
-    else if (s.year >= WAR_YEAR) s.news.push("Flotila útok odrazila.");
+// Nejkratší cesta po souši (vojáci) nebo po vodě (čluny).
+function findPath(s, from, to, water) {
+  const ok = i => s.tiles[i].land !== water;
+  const start = idx(Math.floor(from.x), Math.floor(from.y));
+  const goal = idx(Math.floor(to.x), Math.floor(to.y));
+  const prev = new Map([[start, -1]]), queue = [start];
+  let best = start;
+  const d = i => dist(centre(i), centre(goal));
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q];
+    if (d(i) < d(best)) best = i;
+    if (i === goal) break;
+    for (const n of around(i)) if (!prev.has(n) && ok(n)) { prev.set(n, i); queue.push(n); }
   }
-  s.truce = false;
-  s.used = {};
+  const path = [];
+  for (let i = best; i !== start && i !== -1; i = prev.get(i)) path.unshift(centre(i));
+  return path;
+}
+
+function order(s, units, x, y) {
+  if (!inside(Math.floor(x), Math.floor(y))) return;
+  for (const u of units) u.path = findPath(s, u, { x, y }, UNIT[u.kind].water);
+}
+
+function sink(s, i) {
+  const t = s.tiles[i];
+  if (t.b && t.b.type === "praha") { s.over = { won: false }; return; }
+  if (t.b) say(s, `${BUILD[t.b.type].name} zmizela pod hladinou.`.replace("Dělo zmizela", "Dělo zmizelo").replace("Kasárny zmizela", "Kasárny zmizely"));
+  t.land = false; t.b = null; t.dam = false;
+}
+
+function spawnWave(s) {
+  const alive = s.nests.filter(n => n.hp > 0);
+  s.waves++;
+  const size = Math.round(3 + s.waves * 1.4 + s.arms / 25);
+  const hp = 30 + s.waves * 3 + s.arms / 6;
+  // jedna vlna vychází z jednoho až dvou hnízd
+  const from = [alive[Math.floor(s.rng() * alive.length)], alive[Math.floor(s.rng() * alive.length)]];
+  for (let k = 0; k < size; k++) {
+    const n = from[k % 2];
+    s.newts.push({ x: n.x + s.rng() * 2 - 1, y: n.y + s.rng() * 2 - 1, hp, max: hp,
+      warrior: s.waves > 2 && s.rng() < .3, cool: 0 });
+  }
+  say(s, s.waves === 1 ? "VÁLKA! „Haló, lidé! Potřebujeme mělčiny,“ skřehotá rozhlas. Mloci vyrážejí z hnízd."
+                       : `${s.waves}. vlna: ${size} mloků.`);
+}
+
+function nearest(list, p, range) {
+  let best = null, bd = range;
+  for (const o of list) { const d = dist(o, p); if (d <= bd) { best = o; bd = d; } }
+  return best;
+}
+
+function shoot(s, a, target, dmg) {
+  target.hp -= dmg;
+  s.shots.push({ x1: a.x, y1: a.y, x2: target.x, y2: target.y, ttl: .12 });
+}
+
+function step(s, dt) {
   if (s.over) return;
-  if (landShare(s) < 0.45) return end(s, false, "pevnina");
-  s.year++;
-  if (HEADLINES[s.year]) s.news.unshift(HEADLINES[s.year]);
-  if (s.year > LAST_YEAR) end(s, true, "cas");
+  s.t += dt;
+
+  let income = 3 + buildings(s, "tovarna").length * 2;
+  if (s.trade) { income += 6; s.arms += dt; }
+  s.money += income * dt;
+
+  s.wave -= dt;
+  if (s.wave <= 0) { spawnWave(s); s.wave = Math.max(20, 34 - s.waves); }
+
+  // vojáci a čluny
+  for (const u of s.units) {
+    const d = UNIT[u.kind];
+    const next = u.path[0];
+    if (next) {
+      if (tileAt(s, next.x, next.y).land === d.water) u.path = [];
+      else {
+        const l = dist(u, next), m = d.speed * dt;
+        if (l <= m) { u.x = next.x; u.y = next.y; u.path.shift(); }
+        else { u.x += (next.x - u.x) / l * m; u.y += (next.y - u.y) / l * m; }
+      }
+    }
+    if (!d.water && !tileAt(s, u.x, u.y).land) u.hp -= 40 * dt; // topí se
+    u.cool -= dt;
+    if (u.cool <= 0) {
+      let target = nearest(s.newts, u, d.range);
+      if (!target && d.water) target = nearest(s.nests.filter(n => n.hp > 0), u, d.range + .5);
+      if (target) { shoot(s, u, target, d.dmg); u.cool = .7; }
+    }
+  }
+
+  // děla a Praha
+  for (const { t, i } of buildings(s)) {
+    const d = t.b.type === "praha" ? { range: 3.5, dmg: 12 } : BUILD[t.b.type];
+    if (!d.range) continue;
+    t.b.cool -= dt;
+    if (t.b.cool > 0) continue;
+    const p = centre(i), target = nearest(s.newts, p, d.range);
+    if (target) { shoot(s, p, target, d.dmg); t.b.cool = .8; }
+  }
+
+  // hnízda se brání
+  for (const n of s.nests) {
+    if (n.hp <= 0) continue;
+    n.cool = (n.cool || 0) - dt;
+    if (n.cool > 0) continue;
+    // hnízdo pálí na všechny jednotky v dosahu najednou
+    for (const u of s.units) if (dist(u, n) <= 4.8) { shoot(s, n, u, 6 + s.waves * 1); n.cool = .8; }
+  }
+
+  // mloci: válečníci lezou po souši, ostatní si prokopávají kanál ku Praze
+  const goal = { x: s.praha.x + .5, y: s.praha.y + .5 };
+  for (const m of s.newts) {
+    m.cool -= dt;
+    const unit = nearest(s.units, m, 1.2);
+    if (unit) { unit.hp -= (8 + s.arms / 40) * dt; continue; }
+    let aim = goal;
+    if (m.warrior) {
+      let bd = 1e9;
+      for (const { i } of buildings(s)) { const c = centre(i), d = dist(c, m); if (d < bd) { bd = d; aim = c; } }
+    }
+    const l = dist(m, aim) || 1;
+    const here = tileAt(s, m.x, m.y);
+    const speed = (here && here.land ? .55 : 1.1) * dt;
+    const nx = m.x + (aim.x - m.x) / l * Math.min(speed, l), ny = m.y + (aim.y - m.y) / l * Math.min(speed, l);
+    const t = tileAt(s, nx, ny), here_b = here && here.b;
+    const dmg = (6 + s.arms / 30) * dt;
+    if (here_b) {
+      here.b.hp -= dmg * 1.5;
+      if (here.b.hp <= 0) {
+        if (here.b.type === "praha") s.over = { won: false };
+        else { say(s, "Mloci zničili budovu."); here.b = null; }
+      }
+    } else if (t && t.land && !m.warrior) {
+      t.hp -= dmg;
+      if (t.hp <= 0) sink(s, idx(Math.floor(nx), Math.floor(ny)));
+    } else { m.x = nx; m.y = ny; }
+  }
+
+  s.newts = s.newts.filter(m => m.hp > 0);
+  s.units = s.units.filter(u => u.hp > 0);
+  for (const n of s.nests) if (n.hp <= 0 && !n.dead) { n.dead = true; say(s, "Hnízdo mloků je zničeno!"); }
+  if (s.nests.every(n => n.hp <= 0)) s.over = { won: true };
+  s.shots = s.shots.filter(h => (h.ttl -= dt) > 0);
 }
 </script>
 
 <script id="ui">
-// ---------- vykreslení ----------
+// ---------- izometrické vykreslení a ovládání ----------
 const $ = id => document.getElementById(id);
-let S = newGame();
+const cv = $("cv"), ctx = cv.getContext("2d"), radar = $("radar"), rg = radar.getContext("2d");
+const TW = 48, TH = 24;
+let g = ctx; // kreslicí plocha (mapa nebo ikona)
 
-const ENDINGS = {
-  rozkol: ["Vítězství", "Západní a východní mloci se pustili do sebe. Za pár let po nich zbyly jen prázdné zátoky. Lidé si oddechli – a někdo už prý v Tichomoří hledá nové."],
-  cas:    ["Přežili jste", "Vydrželi jste tak dlouho, až se mloci rozhádali sami. Pevnina zůstala. Pan Povondra může jít klidně na ryby."],
-  praha:  ["Praha je pod vodou", "Pan Povondra stojí na břehu Vltavy a dívá se, jak z vody vystrkuje hlavu mlok. „To já jsem tenkrát pustil toho kapitána dovnitř,“ říká."],
-  pevnina:["Pevnina je rozbitá", "Zbylo příliš málo země. Lidstvo se stěhuje do hor a mloci si spokojeně měří nové mělčiny."],
+let S, sel, mode, paused, speed = 1, drag, hover, shownLog, fx, seen, cam, msgTimer = 0, clock = 0;
+
+// svět (dlaždice) -> izometrická rovina
+const iso = (x, y, z = 0) => ({ x: (x - y) * TW / 2, y: (x + y) * TH / 2 - z });
+
+function fit() {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+  clampCam();
+}
+const baseZoom = () => Math.min(cv.clientWidth / ((W + H) * TW / 2 + 30), cv.clientHeight / ((W + H) * TH / 2 + 80));
+const zoom = () => Math.max(baseZoom(), .3) * cam.z;
+function clampCam() {
+  if (!cam) return;
+  cam.z = Math.max(1, Math.min(4, cam.z));
+  const a = iso(0, H).x, b = iso(W, 0).x, c = iso(W, H).y;
+  const hw = cv.clientWidth / 2 / zoom(), hh = cv.clientHeight / 2 / zoom();
+  const lim = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v));
+  cam.x = lim(cam.x, a - 15 + hw, b + 15 - hw);
+  cam.y = lim(cam.y, -55 + hh, c + 25 - hh);
+}
+function centreOn(x, y) { const p = iso(x, y); cam.x = p.x; cam.y = p.y; clampCam(); }
+
+function reset() {
+  S = newGame(); sel = new Set(); mode = null; paused = false; shownLog = 0; drag = null;
+  fx = []; seen = new Map();
+  cam = { x: 0, y: 0, z: cv.clientWidth < 700 ? 2.2 : 1.5 };
+  centreOn(S.praha.x, S.praha.y);
+  $("msg").textContent = "";
+}
+
+// ----- základní tvary -----
+function poly(pts, fill, stroke) {
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath();
+  g.fillStyle = fill; g.fill();
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); }
+}
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${[16, 8, 0].map(k => Math.min(255, Math.round((n >> k & 255) * f))).join(",")})`;
+}
+const diamond = (x, y, z = 0) => [iso(x, y, z), iso(x + 1, y, z), iso(x + 1, y + 1, z), iso(x, y + 1, z)];
+// kvádr: (x,y) roh, (w,d) půdorys v dlaždicích, od výšky z, vysoký h
+function box(x, y, w, d, z, h, color) {
+  const A = iso(x + w, y, z), B = iso(x + w, y + d, z), D = iso(x, y + d, z);
+  const up = p => ({ x: p.x, y: p.y - h });
+  poly([D, B, up(B), up(D)], shade(color, .75), "#0006");
+  poly([B, A, up(A), up(B)], shade(color, .52), "#0006");
+  poly([up(iso(x, y, z)), up(A), up(B), up(D)], shade(color, 1.1), "#0006");
+}
+// okna na obou viditelných stěnách kvádru
+function windows(x, y, w, d, z, cols, lit = "#ffe89a") {
+  for (let k = 0; k < cols; k++) {
+    const u = (k + .25) / cols, v = .5 / cols;
+    poly([iso(x + w * u, y + d, z), iso(x + w * (u + v), y + d, z), iso(x + w * (u + v), y + d, z + 6), iso(x + w * u, y + d, z + 6)], lit, "#0008");
+    poly([iso(x + w, y + d * u, z), iso(x + w, y + d * (u + v), z), iso(x + w, y + d * (u + v), z + 6), iso(x + w, y + d * u, z + 6)], "#c9b56a", "#0008");
+  }
+}
+function ellipse(x, y, rx, ry, fill, rot = 0) { g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 7); g.fill(); }
+function line(a, b, color, width) { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+
+function smoke(x, y) {
+  for (let k = 0; k < 4; k++) {
+    const t = (clock * .5 + k / 4) % 1;
+    ellipse(x + t * 9, y - t * 22, 3 + t * 6, 3 + t * 5, `rgba(190,190,190,${.55 * (1 - t)})`);
+  }
+}
+
+function drawBuilding(type, x, y) {
+  const o = iso(x + .5, y + .5), k = type === "praha" ? 1.5 : 1.15;
+  g.save(); g.translate(o.x, o.y); g.scale(k, k); g.translate(-o.x, -o.y);
+  poly([iso(x + 1, y), iso(x + 1.5, y + .15), iso(x + 1.5, y + .85), iso(x + 1, y + 1), iso(x + .3, y + .9)], "#0004"); // vržený stín
+  poly(diamond(x, y), "#77736a", "#3d3b36"); // betonová deska
+  for (const k of [.33, .66]) { line(iso(x + k, y), iso(x + k, y + 1), "#0002", 1); line(iso(x, y + k), iso(x + 1, y + k), "#0002", 1); }
+  if (type === "praha") {
+    box(x + .08, y + .38, .84, .5, 0, 16, "#e6d6ae");
+    box(x + .08, y + .38, .84, .5, 16, 6, "#a8402c");
+    windows(x + .08, y + .38, .84, .5, 6, 5);
+    for (const [dx, dy] of [[.12, .12], [.62, .12]]) {
+      box(x + dx, y + dy, .24, .24, 0, 36, "#cbbb93");
+      const top = iso(x + dx + .12, y + dy + .12, 54);
+      poly([iso(x + dx, y + dy + .24, 36), iso(x + dx + .24, y + dy + .24, 36), top], "#8c2b1f");
+      poly([iso(x + dx + .24, y + dy + .24, 36), iso(x + dx + .24, y + dy, 36), top], "#5f1c14");
+      line(top, { x: top.x, y: top.y - 9 }, "#ffd94a", 1.5);
+      windows(x + dx, y + dy, .24, .24, 24, 1);
+    }
+    const f = iso(.37 + x, .24 + y, 62);
+    poly([f, { x: f.x + 12, y: f.y + 3 + Math.sin(clock * 6) }, { x: f.x, y: f.y + 7 }], "#d8281c");
+  } else if (type === "tovarna") {
+    box(x + .1, y + .28, .8, .6, 0, 15, "#9a5a3c");
+    windows(x + .1, y + .28, .8, .6, 5, 4);
+    for (let k = 0; k < 3; k++) box(x + .12 + k * .27, y + .3, .14, .55, 15, 5, "#c9c4b8");
+    box(x + .14, y + .08, .16, .16, 0, 38, "#6e4a3a");
+    box(x + .42, y + .08, .16, .16, 0, 30, "#6e4a3a");
+    const p = iso(x + .22, y + .16, 40); smoke(p.x, p.y);
+  } else if (type === "kasarna") {
+    box(x + .1, y + .15, .8, .7, 0, 13, "#6c7a45");
+    windows(x + .1, y + .15, .8, .7, 4, 3);
+    const r1 = iso(x + .1, y + .5, 27), r2 = iso(x + .9, y + .5, 27);
+    poly([iso(x + .1, y + .15, 13), iso(x + .9, y + .15, 13), r2, r1], "#4c5a2e", "#2b331a");
+    poly([iso(x + .1, y + .85, 13), iso(x + .9, y + .85, 13), r2, r1], "#66773c", "#2b331a");
+    poly([iso(x + .9, y + .15, 13), iso(x + .9, y + .85, 13), r2], "#3c4724");
+    box(x + .42, y + .82, .18, .06, 0, 10, "#2c2a20");
+  } else if (type === "lodenice") {
+    box(x + .08, y + .12, .5, .76, 0, 14, "#8a6a44");
+    box(x + .08, y + .12, .5, .76, 14, 4, "#4a5560");
+    windows(x + .08, y + .12, .5, .76, 4, 3);
+    for (let k = 0; k < 3; k++) box(x + .62, y + .14 + k * .3, .32, .12, 0, 4, "#a5845a");
+    box(x + .72, y + .45, .08, .08, 0, 34, "#d0a020");
+    line(iso(x + .76, y + .49, 34), iso(x + .3, y + .49, 40), "#d0a020", 3);
+  } else if (type === "delo") {
+    box(x + .2, y + .2, .6, .6, 0, 7, "#8d8a80");
+    const c = iso(x + .5, y + .5, 13);
+    ellipse(c.x, c.y, 11, 8, "#4e5a3a"); ellipse(c.x - 2, c.y - 3, 7, 4, "#71804f");
+    line(c, { x: c.x + 19, y: c.y - 11 }, "#222", 5); line(c, { x: c.x + 19, y: c.y - 11 }, "#777", 2);
+  }
+  g.restore();
+}
+
+function drawDam(x, y) {
+  for (const [dx, dy, w, d] of [[.04, .04, .92, .12], [.04, .16, .12, .68], [.84, .16, .12, .68], [.04, .84, .92, .12]])
+    box(x + dx, y + dy, w, d, 0, 8, "#a9a69c");
+}
+
+function drawSoldier(px, py, walking) {
+  g.save(); g.translate(px, py); g.scale(1.3, 1.3); g.translate(-px, -py);
+  const s = walking ? Math.sin(clock * 12) * 3 : 0;
+  ellipse(px, py, 8, 4, "#0007");
+  line({ x: px - 1, y: py - 8 }, { x: px - 4 + s, y: py }, "#2c3420", 3);
+  line({ x: px + 1, y: py - 8 }, { x: px + 4 - s, y: py }, "#2c3420", 3);
+  g.fillStyle = "#4f6432"; g.fillRect(px - 4.5, py - 18, 9, 11);
+  ellipse(px, py - 21, 3.6, 3.6, "#e0bd92"); ellipse(px, py - 23, 5, 3, "#35461f");
+  line({ x: px - 2, y: py - 13 }, { x: px + 11, y: py - 17 }, "#17170f", 2);
+  g.restore();
+}
+
+// natočený trup: souřadnice podél lodi a napříč (v dlaždicích)
+function drawBoat(x, y, a) {
+  const c = Math.cos(a), s = Math.sin(a), o = iso(x, y);
+  g.save(); g.translate(o.x, o.y); g.scale(1.25, 1.25); g.translate(-o.x, -o.y);
+  const P = (l, w, z) => iso(x + l * c - w * s, y + l * s + w * c, z);
+  const shape = [[.62, 0], [.25, .24], [-.5, .22], [-.55, -.22], [.25, -.24]];
+  const hull = z => shape.map(([l, w]) => P(l, w, z));
+  poly([P(-.5, .2, 0), P(-1.2, .35, 0), P(-1.2, -.35, 0), P(-.5, -.2, 0)], "#cfeaf055");
+  poly(hull(0), "#2b2f33");
+  for (let i = 0; i < 5; i++) {
+    const [a1, b1] = [shape[i], shape[(i + 1) % 5]];
+    poly([P(...a1, 0), P(...b1, 0), P(...b1, 7), P(...a1, 7)], "#59616a");
+  }
+  poly(hull(7), "#9aa4ad", "#22262a");
+  poly([P(-.25, .12, 14), P(.05, .12, 14), P(.05, -.12, 14), P(-.25, -.12, 14)], "#b8352a", "#000");
+  line(P(.18, 0, 10), P(.52, 0, 11), "#111", 3);
+  line(P(-.12, 0, 14), P(-.12, 0, 27), "#111", 1);
+  g.restore();
+}
+
+// mlok při pohledu shora: ocas, čtyři tlapky, tělo, široká hlava s vypoulenýma očima
+function drawNewt(px, py, a, warrior, phase) {
+  const wag = Math.sin(clock * 9 + phase);
+  const body = warrior ? "#c2452a" : "#2e8a66", belly = warrior ? "#ff9a52" : "#8fe0a8", edge = "#08150f";
+  const d = iso(Math.cos(a), Math.sin(a));
+  ellipse(px, py + 2, 14, 7, "#0006");
+  g.save();
+  g.translate(px, py - 6);
+  g.scale(1.15, .82);               // sklon kamery
+  g.rotate(Math.atan2(d.y * 1.4, d.x));
+  g.lineCap = "round"; g.lineJoin = "round";
+  const tail = color => w => {
+    g.strokeStyle = color; g.lineWidth = w; g.beginPath(); g.moveTo(-6, 0);
+    g.quadraticCurveTo(-13, wag * 7, -21, -wag * 4); g.stroke();
+  };
+  tail(edge)(7); tail(body)(4.5);
+  for (const [x, side, f] of [[5, 1, 1], [5, -1, -1], [-5, 1, -1], [-5, -1, 1]]) {
+    const fx = x + 3 + wag * f * 3, fy = side * 11;
+    for (const [color, w] of [[edge, 5], [body, 3]]) {
+      g.strokeStyle = color; g.lineWidth = w; g.beginPath(); g.moveTo(x, side * 3); g.lineTo(x - 1, side * 8); g.lineTo(fx, fy); g.stroke();
+    }
+    ellipse(fx + 1, fy, 2.6, 2.2, belly);
+  }
+  ellipse(0, 0, 10.5, 6.5, edge); ellipse(0, 0, 9, 5.2, body);
+  ellipse(10, 0, 7, 6.5, edge); ellipse(10, 0, 5.7, 5.2, body);
+  for (let k = -6; k <= 4; k += 3.3) ellipse(k, 0, 1.4, 1.4, belly);
+  for (const side of [-3.6, 3.6]) { ellipse(12, side, 2.7, 2.7, "#ffe23a"); ellipse(12.7, side, 1.1, 1.5, "#000"); }
+  if (warrior) { line({ x: -2, y: 8 }, { x: 22, y: 8 }, "#e8e8e8", 1.8); line({ x: 22, y: 8 }, { x: 17, y: 5 }, "#e8e8e8", 1.8); }
+  g.restore();
+}
+
+function drawNest(n) {
+  const p = iso(n.x, n.y);
+  if (n.hp <= 0) {
+    ellipse(p.x, p.y, 30, 15, "#0a1c22aa");
+    for (let k = 0; k < 5; k++) ellipse(p.x - 20 + k * 10, p.y + (k % 2 ? 5 : -3), 4, 2, "#3b3b34");
+    smoke(p.x, p.y);
+    return;
+  }
+  ellipse(p.x, p.y + 4, 42, 21, "#0c2a20aa");
+  for (const [dx, dy, r] of [[-22, 0, 14], [20, -3, 13], [0, 8, 19], [-4, -10, 17]]) {
+    ellipse(p.x + dx, p.y + dy, r, r * .6, "#1d3b2a");
+    ellipse(p.x + dx - 3, p.y + dy - 4, r * .6, r * .35, "#3f6b47");
+  }
+  const glow = .5 + .5 * Math.sin(clock * 3);
+  ellipse(p.x - 4, p.y - 12, 8, 4, `rgba(255,226,58,${.5 + glow * .5})`);
+  healthBar(p.x, p.y - 36, n.hp / NEST_HP, 44);
+}
+
+function healthBar(x, y, part, w = 22) {
+  g.fillStyle = "#000c"; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5);
+  g.fillStyle = part > .6 ? "#3ee03e" : part > .3 ? "#ffd321" : "#ff3b2b";
+  for (let k = 0; k < w * Math.max(0, part); k += 4) g.fillRect(x - w / 2 + k, y, 3, 3);
+}
+function brackets(x, y, w, h) {
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const cx = x + sx * w / 2, cy = y + sy * h / 2;
+    line({ x: cx, y: cy }, { x: cx - sx * 6, y: cy }, "#fff", 1.5);
+    line({ x: cx, y: cy }, { x: cx, y: cy - sy * 6 }, "#fff", 1.5);
+  }
+}
+
+function heading(o, dx, dy) {
+  if (Math.hypot(dx, dy) > 1e-4) o.a = Math.atan2(dy, dx);
+  return o.a ?? 0;
+}
+
+// výbuchy a mizející jednotky se odvozují ze změn ve hře
+function effects(dt) {
+  const now = new Map();
+  for (const m of S.newts) now.set(m, { kind: "newt", x: m.x, y: m.y });
+  for (const u of S.units) now.set(u, { kind: "unit", x: u.x, y: u.y });
+  S.tiles.forEach((t, i) => { if (t.b) now.set(t.b, { kind: "building", x: i % W + .5, y: Math.floor(i / W) + .5 }); });
+  for (const n of S.nests) if (n.hp > 0) now.set(n, { kind: "building", x: n.x, y: n.y });
+  for (const [key, o] of seen) if (!now.has(key)) fx.push({ ...o, t: 0, life: o.kind === "building" ? 1.2 : .5 });
+  seen = now;
+  fx = fx.filter(e => (e.t += dt) < e.life);
+}
+
+function drawEffect(e) {
+  const p = iso(e.x, e.y, 6), k = e.t / e.life, big = e.kind === "building" ? 3 : 1;
+  g.strokeStyle = `rgba(255,235,190,${.7 * (1 - k)})`; g.lineWidth = 2;
+  g.beginPath(); g.ellipse(p.x, p.y + 4, 30 * big * k, 15 * big * k, 0, 0, 7); g.stroke();
+  if (e.kind === "newt") {
+    for (let i = 0; i < 6; i++) ellipse(p.x + Math.cos(i) * 18 * k, p.y + Math.sin(i * 2.3) * 9 * k - 8 * Math.sin(k * 3), 3 * (1 - k), 3 * (1 - k), "#4f9a3c");
+    return;
+  }
+  ellipse(p.x, p.y - 8 * big * k, 16 * big * (.3 + k), 12 * big * (.3 + k), `rgba(60,50,45,${.7 * (1 - k)})`);
+  ellipse(p.x, p.y - 6 * big * k, 12 * big * (1 - k), 9 * big * (1 - k), "#ff8a1e");
+  ellipse(p.x, p.y - 6 * big * k, 6 * big * (1 - k), 5 * big * (1 - k), "#fff2a0");
+  for (let i = 0; i < 6 * big; i++) ellipse(p.x + Math.cos(i * 2.4) * 26 * big * k, p.y + Math.sin(i * 1.7) * 13 * big * k - 20 * big * k * (1 - k), 1.6, 1.6, "#ffd36a");
+}
+
+const noise = i => (Math.sin(i * 127.1) * 43758.5453 % 1 + 1) % 1;
+
+// ----- textury (vytvoří se jednou) -----
+function texture(size, base, specks) {
+  const c = document.createElement("canvas"); c.width = c.height = size;
+  const t = c.getContext("2d");
+  t.fillStyle = base; t.fillRect(0, 0, size, size);
+  let k = 1;
+  for (const [color, count, w, h] of specks) {
+    t.fillStyle = color;
+    for (let n = 0; n < count; n++, k++) {
+      const x = noise(k) * size, y = noise(k + .37) * size;
+      for (const dx of [0, -size]) for (const dy of [0, -size]) { t.beginPath(); t.ellipse(x + dx, y + dy, w, h, 0, 0, 7); t.fill(); }
+    }
+  }
+  return ctx.createPattern(c, "repeat");
+}
+const GRASS = texture(256, "#4d6b30", [["#3f5a2766", 70, 18, 9], ["#6b853c55", 60, 14, 7], ["#8a8f4a33", 25, 22, 10], ["#2f471e88", 700, 1.2, .8], ["#8fa852aa", 500, .9, 1.4]]);
+const SAND = texture(256, "#b89a5e", [["#a3864d66", 60, 16, 8], ["#d4bb7e66", 50, 14, 6], ["#7d663b99", 600, 1, .7], ["#ead7a0aa", 450, .9, .6]]);
+const SEA = texture(256, "#123f58", [["#0e354c88", 60, 26, 10], ["#1a536f66", 55, 22, 8], ["#2a6d8833", 90, 12, 2]]);
+
+const shoreDist = () => { // vzdálenost vodních polí od pevniny (mělčiny jsou světlejší)
+  const d = new Map(), q = [];
+  S.tiles.forEach((t, i) => { if (t.land) { d.set(i, 0); q.push(i); } });
+  for (let k = 0; k < q.length; k++) for (const n of around(q[k])) if (!d.has(n) && d.get(q[k]) < 3) { d.set(n, d.get(q[k]) + 1); q.push(n); }
+  return d;
 };
 
-function show(html) {
-  $("dlgBody").innerHTML = html;
+function drawSea() {
+  const z = zoom(), w = cv.clientWidth / z, h = cv.clientHeight / z, x0 = cam.x - w / 2, y0 = cam.y - h / 2;
+  g.fillStyle = SEA; g.fillRect(x0, y0, w, h);
+  const depth = shoreDist();
+  for (const [i, k] of depth) if (k) poly(diamond(i % W, Math.floor(i / W)), `rgba(70,175,180,${[0, .34, .17, .07][k]})`);
+  // vlnky po celém viditelném moři
+  g.lineCap = "round";
+  for (let gy = Math.floor(y0 / 26); gy <= (y0 + h) / 26; gy++) for (let gx = Math.floor(x0 / 54); gx <= (x0 + w) / 54; gx++) {
+    const n = gx * 31 + gy * 57, v = Math.sin(clock * 1.5 + noise(n) * 7);
+    if (v < .2) continue;
+    const x = gx * 54 + noise(n + 1) * 40 + v * 4, y = gy * 26 + noise(n + 2) * 18;
+    g.strokeStyle = `rgba(185,230,240,${(v - .2) * .3})`; g.lineWidth = 1.3;
+    g.beginPath(); g.moveTo(x - 9, y); g.quadraticCurveTo(x, y - 3.5, x + 9, y); g.stroke();
+  }
+  g.lineCap = "butt";
+}
+
+function drawLand(x, y) {
+  const i = idx(x, y), t = S.tiles[i];
+  const sea = (a, b) => !inside(a, b) || !S.tiles[idx(a, b)].land;
+  const top = diamond(x, y), coast = isCoast(S, i);
+  for (const [open, a, b, color, dark] of [[sea(x, y + 1), top[3], top[2], "#8a6a42", "#4f3b22"], [sea(x + 1, y), top[2], top[1], "#66492b", "#372615"]]) {
+    if (!open) continue;
+    const down = (p, v) => ({ x: p.x, y: p.y + v });
+    poly([a, b, down(b, 11), down(a, 11)], color);
+    poly([down(a, 6), down(b, 6), down(b, 11), down(a, 11)], dark);
+    for (let k = 1; k < 4; k++) { const m = { x: a.x + (b.x - a.x) * k / 4, y: a.y + (b.y - a.y) * k / 4 }; line(m, down(m, 5 + noise(i + k) * 5), "#0004", 1.5); }
+    const f = Math.sin(clock * 2.5 + i);
+    line(down(a, 11), down(b, 11), `rgba(225,245,250,${.55 + .3 * f})`, 2.5);
+    line(down(a, 14 + f * 2), down(b, 14 + f * 2), "rgba(225,245,250,.22)", 1.5);
+  }
+  poly(top, coast ? SAND : GRASS);
+  // přechod trávy do písku
+  if (!coast) for (const [n, a, b] of [[[x, y - 1], 0, 1], [[x + 1, y], 1, 2], [[x, y + 1], 2, 3], [[x - 1, y], 3, 0]])
+    if (inside(...n) && isCoast(S, idx(...n))) { g.lineCap = "round"; line(top[a], top[b], "#b89a5e99", 5); g.lineCap = "butt"; }
+  const max = t.dam ? 200 : 40;
+  if (t.hp < max) {
+    const hurt = 1 - t.hp / max;
+    poly(top, `rgba(30,90,115,${.7 * hurt})`);
+    line(iso(x + .15, y + .2), iso(x + .5, y + .55), "#2a1c10", 1.5);
+    line(iso(x + .5, y + .55), iso(x + .45, y + .9), "#2a1c10", 1.5);
+    if (hurt > .5) line(iso(x + .5, y + .55), iso(x + .9, y + .5), "#2a1c10", 1.5);
+  }
+}
+
+// cesty z Prahy a ozdoby krajiny
+function drawRoads() {
+  const p = S.praha;
+  g.lineCap = "round";
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    let x = p.x, y = p.y;
+    while (inside(x + dx, y + dy) && S.tiles[idx(x + dx, y + dy)].land && !isCoast(S, idx(x + dx, y + dy))) {
+      const a = iso(x + .5, y + .5); x += dx; y += dy; const b = iso(x + .5, y + .5);
+      line(a, b, "#6b5a3c", 7); line(a, b, "#a08c62", 4);
+    }
+  }
+  g.lineCap = "butt";
+}
+// co na poli roste: les, pole, kameny (jen ve vnitrozemí a mimo cesty)
+function decor(x, y) {
+  const i = idx(x, y), t = S.tiles[i];
+  if (t.b || t.dam || isCoast(S, i) || x === S.praha.x || y === S.praha.y) return null;
+  const n = noise(Math.floor(x / 3) * 17 + Math.floor(y / 3) * 71);
+  if (n < .24 && noise(i) < .75) return "forest";
+  if (n > .82) return "field";
+  if (noise(i + 9) < .05) return "rock";
+  return null;
+}
+function drawField(x, y) {
+  const gold = noise(Math.floor(x / 3) + Math.floor(y / 3) * 5) > .5;
+  poly(diamond(x + .04, y + .04).map((p, k) => p), gold ? "#b49a3e" : "#6f5a34");
+  for (let k = 1; k < 7; k++) line(iso(x + k / 7, y + .06), iso(x + k / 7, y + .94), gold ? "#d8c25c" : "#86a33c", 1.6);
+}
+function drawTree(px, py, size, sway) {
+  ellipse(px + 5, py + 1, 9 * size, 4 * size, "#0005");
+  g.fillStyle = "#4a321c"; g.fillRect(px - 1.5, py - 8 * size, 3, 8 * size);
+  for (let k = 0; k < 3; k++) {
+    const y = py - (6 + k * 6) * size, w = (10 - k * 2.3) * size;
+    poly([{ x: px - w, y }, { x: px + sway, y: y - 11 * size }, { x: px, y: y + 2 }], "#3c6a2c");
+    poly([{ x: px, y: y + 2 }, { x: px + sway, y: y - 11 * size }, { x: px + w, y }], "#22451d");
+  }
+}
+function drawDecor(kind, x, y) {
+  const i = idx(x, y);
+  if (kind === "rock") {
+    const p = iso(x + .5, y + .5);
+    ellipse(p.x + 3, p.y + 2, 10, 4, "#0005");
+    poly([{ x: p.x - 9, y: p.y }, { x: p.x - 4, y: p.y - 10 }, { x: p.x + 3, y: p.y - 7 }, { x: p.x + 9, y: p.y }], "#8d8a80");
+    poly([{ x: p.x + 3, y: p.y - 7 }, { x: p.x + 9, y: p.y }, { x: p.x, y: p.y + 2 }], "#5d5b54");
+    return;
+  }
+  for (const [k, [dx, dy]] of [[.3, .25], [.72, .42], [.38, .72]].entries()) {
+    const p = iso(x + dx + noise(i + k) * .12, y + dy);
+    drawTree(p.x, p.y, .75 + noise(i * 3 + k) * .4, Math.sin(clock * 1.3 + i + k) * .8);
+  }
+}
+
+function draw() {
+  const d = devicePixelRatio || 1, z = zoom();
+  g = ctx;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = "#05141c"; g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(d * z, 0, 0, d * z, d * (cv.clientWidth / 2 - cam.x * z), d * (cv.clientHeight / 2 - cam.y * z));
+
+  drawSea();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (S.tiles[idx(x, y)].land) drawLand(x, y);
+  drawRoads();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (S.tiles[idx(x, y)].land && decor(x, y) === "field") drawField(x, y);
+  if (mode && hover && inside(Math.floor(hover.x), Math.floor(hover.y))) {
+    const x = Math.floor(hover.x), y = Math.floor(hover.y), t = S.tiles[idx(x, y)];
+    const ok = t.land && (!BUILD[mode].coast || isCoast(S, idx(x, y))) && (mode === "hraz" ? !t.dam : !t.b) && S.money >= BUILD[mode].cost;
+    poly(diamond(x, y), ok ? "#3cff3c77" : "#ff2a2a77", "#fff");
+    if (BUILD[mode].range) {
+      const c = iso(x + .5, y + .5), r = BUILD[mode].range;
+      g.strokeStyle = "#fff6"; g.beginPath(); g.ellipse(c.x, c.y, r * TW * .707, r * TH * .707, 0, 0, 7); g.stroke();
+    }
+  }
+
+  // všechno vysoké se kreslí odzadu dopředu
+  const items = [];
+  const add = (x, y, f) => items.push([x + y, f]);
+  S.tiles.forEach((t, i) => {
+    const x = i % W, y = Math.floor(i / W);
+    if (t.dam) add(x + .4, y + .4, () => drawDam(x, y));
+    if (t.b) add(x + .5, y + .5, () => {
+      drawBuilding(t.b.type, x, y);
+      if (t.b.hp < t.b.max) { const p = iso(x + .5, y + .5, t.b.type === "praha" ? 72 : 48); healthBar(p.x, p.y, t.b.hp / t.b.max, 36); }
+    });
+  });
+  S.tiles.forEach((t, i) => {
+    if (!t.land) return;
+    const x = i % W, y = Math.floor(i / W), kind = decor(x, y);
+    if (kind === "forest" || kind === "rock") add(x + .5, y + .5, () => drawDecor(kind, x, y));
+  });
+  for (const n of S.nests) add(n.x, n.y, () => drawNest(n));
+  for (const u of S.units) add(u.x, u.y, () => {
+    const next = u.path[0], p = iso(u.x, u.y);
+    if (next) heading(u, next.x - u.x, next.y - u.y);
+    if (u.kind === "vojak") drawSoldier(p.x, p.y, !!next); else drawBoat(u.x, u.y, u.a ?? 0);
+    if (sel.has(u.id)) brackets(p.x, p.y - 12, u.kind === "clun" ? 46 : 22, 34);
+    if (sel.has(u.id) || u.hp < UNIT[u.kind].hp) healthBar(p.x, p.y - 34, u.hp / UNIT[u.kind].hp);
+  });
+  S.newts.forEach((m, k) => add(m.x, m.y, () => {
+    const p = iso(m.x, m.y), a = heading(m, S.praha.x + .5 - m.x, S.praha.y + .5 - m.y);
+    const t = tileAt(S, m.x, m.y);
+    if (!t || !t.land) { ellipse(p.x, p.y + 1, 14, 6, "#bfe6f055"); }
+    drawNewt(p.x, p.y, a, m.warrior, k);
+    if (m.hp < m.max) healthBar(p.x, p.y - 27, m.hp / m.max, 18);
+  }));
+  items.sort((a, b) => a[0] - b[0]).forEach(it => it[1]());
+
+  g.globalCompositeOperation = "lighter";
+  for (const h of S.shots) {
+    const a = iso(h.x1, h.y1, 14), b = iso(h.x2, h.y2, 9);
+    line(a, b, "#ffb02e88", 4); line(a, b, "#fff6c0", 1.5);
+    ellipse(a.x, a.y, 5, 4, "#ffd060"); ellipse(b.x, b.y, 4, 3, "#ff7a20");
+  }
+  g.globalCompositeOperation = "source-over";
+  fx.forEach(drawEffect);
+
+  for (const u of S.units) if (sel.has(u.id) && u.path.length) {
+    const t = u.path.at(-1), p = iso(t.x, t.y);
+    line(iso(u.x, u.y), p, "#4cff4c66", 1);
+    g.strokeStyle = "#4cff4c"; g.beginPath(); g.ellipse(p.x, p.y, 9, 4.5, 0, 0, 7); g.stroke();
+  }
+
+  g.setTransform(d, 0, 0, d, 0, 0);
+  const vw = cv.clientWidth, vh = cv.clientHeight;
+  const vg = g.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * .35, vw / 2, vh / 2, Math.hypot(vw, vh) * .6);
+  vg.addColorStop(0, "#0000"); vg.addColorStop(1, "#000a");
+  g.fillStyle = vg; g.fillRect(0, 0, vw, vh);
+  if (drag && drag.box) { g.strokeStyle = "#fff"; g.lineWidth = 1; g.strokeRect(drag.sx, drag.sy, drag.ex - drag.sx, drag.ey - drag.sy); }
+  if (paused) { g.fillStyle = "#000b"; g.fillRect(cv.clientWidth / 2 - 90, 40, 180, 34); g.fillStyle = "#ffd94a"; g.font = "bold 20px sans-serif"; g.textAlign = "center"; g.fillText("PAUZA", cv.clientWidth / 2, 64); }
+}
+
+// radar má stejný izometrický tvar jako mapa
+const RS = () => radar.width / ((W + H) * TW / 2);
+function drawRadar() {
+  const k = RS();
+  rg.setTransform(1, 0, 0, 1, 0, 0); rg.fillStyle = "#000"; rg.fillRect(0, 0, radar.width, radar.height);
+  const oy = (radar.height - (W + H) * TH / 2 * k) / 2;
+  rg.setTransform(k, 0, 0, k, H * TW / 2 * k, oy);
+  const old = g; g = rg;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = S.tiles[idx(x, y)];
+    poly(diamond(x, y), t.b ? "#4cff4c" : t.land ? "#8c7a48" : "#123a55");
+  }
+  const dot = (o, color, r) => { const p = iso(o.x, o.y); ellipse(p.x, p.y, r, r, color); };
+  S.units.forEach(u => dot(u, "#fff", 14));
+  S.newts.forEach(m => dot(m, "#ff3020", 14));
+  S.nests.filter(n => n.hp > 0).forEach(n => dot(n, "#ff3020", 34));
+  const z = zoom(), w = cv.clientWidth / z, h = cv.clientHeight / z;
+  g.strokeStyle = "#fff"; g.lineWidth = 1 / k; g.strokeRect(cam.x - w / 2, cam.y - h / 2, w, h);
+  g = old;
+}
+function radarGo(e) {
+  const r = radar.getBoundingClientRect(), k = RS();
+  const oy = (radar.height - (W + H) * TH / 2 * k) / 2;
+  cam.x = ((e.clientX - r.left) / r.width * radar.width - H * TW / 2 * k) / k;
+  cam.y = ((e.clientY - r.top) / r.height * radar.height - oy) / k;
+  clampCam();
+}
+radar.onpointerdown = e => { radar.setPointerCapture(e.pointerId); radarGo(e); };
+radar.onpointermove = e => { if (e.buttons) radarGo(e); };
+
+// ----- boční panel -----
+const HELP = `<h3>Válka s mloky</h3>
+<p>Mloci se prokopávají ku <b>Praze</b>. <b>Vyhrajete</b>, když torpédovými čluny zničíte všechna čtyři hnízda v rozích mapy. <b>Prohrajete</b>, když padne Praha.</p>
+<p><b>Stavba:</b> vyberte ikonu v panelu a klepněte na pevninu.<br>
+<b>Rozkazy:</b> klepněte na jednotku nebo ji obtáhněte rámečkem, pak klepněte na cíl.<br>
+<b>Kamera:</b> šipky, kolečko myši, tažení pravým tlačítkem nebo dvěma prsty, klepnutí na radar.<br>
+<b>Ostatní:</b> mezerník = pauza (rozkazy platí i při ní), Esc = zrušit výběr.</p>
+<p><b>Obchod s mloky</b> přidá peníze, ale mloci tím natrvalo sílí.</p>`;
+
+function show(html, ok) {
+  $("dlgBody").innerHTML = html; $("dlgOk").textContent = ok;
   if (!$("dlg").open) $("dlg").showModal();
 }
 
-const HELP = `<h3>Jak se hraje</h3>
-<p>Řídíte zbytek lidské prozíravosti. Každé kolo je jeden rok.</p>
-<p><b>Obchod</b> s mloky vynáší peníze, ale mloci se množí a zbrojí. Zapnutý obchod běží, dokud ho nevypnete. I když neprodáváte vy, prodávají jiné státy – dokud je neomezíte na konferenci.</p>
-<p>V <b>${WAR_YEAR}. roce</b> vypukne válka a mloci začnou ukusovat pobřeží. Chraňte ho hrázemi a flotilou.</p>
-<p><b>Vyhrajete</b>, když mloky rozeštvete, nebo když vydržíte ${LAST_YEAR} let. <b>Prohrajete</b>, když voda pohltí Prahu nebo zbude méně než 45 % pevniny.</p>`;
-
-function render() {
-  $("damCost").textContent = DAM_COST;
-  $("stats").innerHTML = [
-    ["Rok", `${Math.min(S.year, LAST_YEAR)} / ${LAST_YEAR}`],
-    ["Pokladna", `${S.money} mil.`],
-    ["Příjem za rok", `+${income(S)}`],
-    ["Mloci", `${S.newts} mil.`],
-    ["Jejich zbraně", S.arms],
-    ["Pevnina", `${Math.round(landShare(S) * 100)} %`],
-    [S.year < WAR_YEAR ? "Válka za" : "Síla útoku", S.year < WAR_YEAR ? `${WAR_YEAR - S.year} r.` : attackStrength(S)],
-  ].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("");
-
-  const map = $("map");
-  map.innerHTML = "";
-  S.tiles.forEach((t, i) => {
-    const b = document.createElement("button");
-    const coast = isCoast(S, i);
-    b.className = "t" + (t.land ? " land" : "") + (coast ? " coast" : "")
-      + (t.land && t.dam ? " dam" + t.dam : "") + (S.hits.includes(i) ? " hit" : "");
-    b.textContent = !t.land ? "" : t.prague ? "★" : t.city ? "■" : "";
-    b.dataset.i = i;
-    b.tabIndex = coast ? 0 : -1;
-    b.title = t.prague ? "Praha" : coast ? `pobřeží, hráz ${t.dam}/2` : t.land ? "vnitrozemí" : "moře";
-    b.onclick = () => { if (buildDam(S, i)) { S.hits = []; render(); } };
-    map.appendChild(b);
-  });
-
-  $("trade").innerHTML = "";
-  for (const [k, d] of Object.entries(TRADE)) {
-    const b = document.createElement("button");
-    b.className = "act";
-    b.id = "t-" + k;
-    b.disabled = !!S.over || S.year < d.from;
-    b.setAttribute("aria-pressed", S.trade[k]);
-    b.innerHTML = `${S.trade[k] ? "✔ " : ""}${d.name} (+${d.money})<small>${S.year < d.from ? `dostupné od ${d.from}. roku` : d.text}</small>`;
-    b.onclick = () => { toggleTrade(S, k); S.hits = []; render(); };
-    $("trade").appendChild(b);
-  }
-
-  $("actions").innerHTML = "";
-  for (const [k, a] of Object.entries(ACTIONS)) {
-    const b = document.createElement("button");
-    b.className = "act";
-    b.id = "a-" + k;
-    b.disabled = !canAct(S, k);
-    const extra = k === "flotila" ? ` [${S.fleet}/3]` : k === "rozkol" ? ` [${S.split}/3]` : "";
-    b.innerHTML = `${a.name}${extra} – ${a.cost} mil.<small>${S.year < a.from ? `dostupné od ${a.from}. roku` : a.text}</small>`;
-    b.onclick = () => { act(S, k); S.hits = []; render(); finish(); };
-    $("actions").appendChild(b);
-  }
-
-  $("next").disabled = !!S.over;
-  $("news").innerHTML = "<h2>Lidové noviny</h2>" + (S.news.length ? S.news : ["Nic nového. Mloci pracují."]).map(n => `<p>${n}</p>`).join("");
+const updaters = [];
+function cameo(parent, id, name, cost, title, paint, onclick, state) {
+  const b = document.createElement("button");
+  b.className = "cameo"; b.id = id; b.title = title;
+  b.innerHTML = `<canvas width="200" height="140"></canvas><i>${cost}</i><span>${name}</span>`;
+  g = b.firstChild.getContext("2d");
+  const sky = g.createLinearGradient(0, 0, 0, 140);
+  sky.addColorStop(0, "#41607a"); sky.addColorStop(1, "#17222c");
+  g.fillStyle = sky; g.fillRect(0, 0, 200, 140);
+  paint();
+  g = ctx;
+  b.onclick = () => { onclick(); refresh(); };
+  $(parent).appendChild(b);
+  updaters.push(() => state(b));
+}
+for (const [k, d] of Object.entries(BUILD))
+  cameo("build", "b-" + k, d.name, d.cost, d.text,
+    () => { g.translate(100, 66); g.scale(2.1, 2.1); g.translate(0, 2);
+      if (k === "hraz") { poly(diamond(-.5, -.5), "#c2aa66"); drawDam(-.5, -.5); } else drawBuilding(k, -.5, -.5); },
+    () => { mode = mode === k ? null : k; sel.clear(); },
+    b => { b.disabled = S.money < d.cost && mode !== k; b.setAttribute("aria-pressed", mode === k); });
+for (const [k, d] of Object.entries(UNIT))
+  cameo("train", "u-" + k, d.name, d.cost, `potřebuje: ${BUILD[d.needs].name}`,
+    () => { g.translate(100, k === "vojak" ? 118 : 80); g.scale(k === "vojak" ? 3.2 : 2.6, k === "vojak" ? 3.2 : 2.6);
+      if (k === "vojak") drawSoldier(0, 0, false); else drawBoat(0, 0, -.2); },
+    () => recruit(S, k),
+    b => b.disabled = S.money < d.cost || !buildings(S, d.needs).length);
+for (const [k, label] of [["vojak", "Vojáci"], ["clun", "Čluny"]]) {
+  const b = document.createElement("button");
+  b.id = "s-" + k; b.title = "vybrat všechny";
+  b.onclick = () => { mode = null; sel = new Set(S.units.filter(u => u.kind === k).map(u => u.id)); refresh(); };
+  $("units").appendChild(b);
+  updaters.push(() => b.textContent = `${label} (${S.units.filter(u => u.kind === k).length})`);
 }
 
-function finish() {
-  if (!S.over) return;
-  const [title, text] = ENDINGS[S.over.why];
-  show(`<h3>${title}</h3><p>${text}</p><p>Rok ${Math.min(S.year, LAST_YEAR)}, zachráněno ${Math.round(landShare(S) * 100)} % pevniny.</p>`);
-  $("dlgOk").textContent = "Nová hra";
-}
-
-$("next").onclick = () => { nextYear(S); render(); finish(); };
-$("help").onclick = () => show(HELP);
-$("dlgOk").onclick = () => {
-  $("dlg").close();
-  if (S.over) { S = newGame(); render(); }
-  $("dlgOk").textContent = "Pokračovat";
-};
+const togglePause = () => { paused = !paused; refresh(); };
+const zoomBy = f => { cam.z *= f; clampCam(); };
+$("pause").onclick = togglePause;
+$("speed").onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; refresh(); };
+$("zin").onclick = () => zoomBy(1.3);
+$("zout").onclick = () => zoomBy(1 / 1.3);
+$("trade").onclick = () => { S.trade = !S.trade; refresh(); };
+$("help").onclick = () => show(HELP, "Pokračovat");
+$("dlgOk").onclick = () => { $("dlg").close(); if (S.over) reset(); };
 $("dlg").addEventListener("cancel", e => { if (S.over) e.preventDefault(); });
+addEventListener("keydown", e => {
+  if ($("dlg").open) return;
+  if (e.code === "Space") { e.preventDefault(); togglePause(); }
+  if (e.key === "Escape") { sel.clear(); mode = null; }
+  const step = 60 / zoom();
+  const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (move) { e.preventDefault(); cam.x += move[0]; cam.y += move[1]; clampCam(); }
+});
+addEventListener("resize", fit);
 
-render();
-show(HELP);
+// ----- myš a dotyk -----
+function screen(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+// pozice na obrazovce -> dlaždice
+function world(p) {
+  const z = zoom(), ix = (p.x - cv.clientWidth / 2) / z + cam.x, iy = (p.y - cv.clientHeight / 2) / z + cam.y;
+  return { x: ix / TW + iy / TH, y: iy / TH - ix / TW };
+}
+function unitAt(p) {
+  const z = zoom(); let best = null, bd = 22;
+  for (const u of S.units) {
+    const q = iso(u.x, u.y, 9);
+    const d = Math.hypot((q.x - cam.x) * z + cv.clientWidth / 2 - p.x, (q.y - cam.y) * z + cv.clientHeight / 2 - p.y) / Math.max(1, z);
+    if (d < bd) { best = u; bd = d; }
+  }
+  return best;
+}
+const pointers = new Map();
+let pinch = null;
+cv.oncontextmenu = e => e.preventDefault();
+cv.onwheel = e => {
+  e.preventDefault();
+  const p = screen(e), before = world(p);
+  zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15);
+  const after = world(p), a = iso(before.x, before.y), b = iso(after.x, after.y);
+  cam.x += a.x - b.x; cam.y += a.y - b.y; clampCam();
+};
+cv.onpointerdown = e => {
+  cv.setPointerCapture(e.pointerId);
+  const p = screen(e); pointers.set(e.pointerId, p);
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; drag = null; return; }
+  drag = { sx: p.x, sy: p.y, ex: p.x, ey: p.y, button: e.button, moved: false, box: false, cx: cam.x, cy: cam.y };
+};
+cv.onpointermove = e => {
+  const p = screen(e);
+  hover = world(p);
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, p);
+  if (pinch && pointers.size === 2) {
+    const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+    cam.x -= (x - pinch.x) / zoom(); cam.y -= (y - pinch.y) / zoom();
+    zoomBy(d / (pinch.d || d));
+    pinch = { d, x, y };
+    return;
+  }
+  if (!drag) return;
+  drag.ex = p.x; drag.ey = p.y;
+  if (Math.hypot(p.x - drag.sx, p.y - drag.sy) > 8) drag.moved = true;
+  if (drag.button !== 0 && drag.moved) { cam.x = drag.cx - (p.x - drag.sx) / zoom(); cam.y = drag.cy - (p.y - drag.sy) / zoom(); clampCam(); }
+  else drag.box = drag.moved && !mode;
+};
+cv.onpointercancel = e => { pointers.delete(e.pointerId); drag = null; if (pointers.size < 2) pinch = null; };
+cv.onpointerup = e => {
+  pointers.delete(e.pointerId);
+  if (pinch) { if (pointers.size < 2) pinch = null; drag = null; return; }
+  const d = drag; drag = null;
+  if (!d) return;
+  const p = screen(e), w = world(p);
+  if (d.button !== 0) { if (!d.moved) { sel.clear(); mode = null; } return refresh(); }
+  if (mode) {
+    if (!place(S, mode, w.x, w.y)) say(S, BUILD[mode].coast ? "Sem to nejde – vyberte volné pobřeží." : "Sem to nejde – vyberte volnou pevninu.");
+    else if (mode !== "hraz") mode = null;
+  } else if (d.box) {
+    const z = zoom(), x1 = Math.min(d.sx, p.x), x2 = Math.max(d.sx, p.x), y1 = Math.min(d.sy, p.y), y2 = Math.max(d.sy, p.y);
+    sel = new Set(S.units.filter(u => {
+      const q = iso(u.x, u.y, 9), x = (q.x - cam.x) * z + cv.clientWidth / 2, y = (q.y - cam.y) * z + cv.clientHeight / 2;
+      return x >= x1 && x <= x2 && y >= y1 && y <= y2;
+    }).map(u => u.id));
+  } else {
+    const u = unitAt(p);
+    if (u) sel = new Set([u.id]);
+    else order(S, S.units.filter(u => sel.has(u.id)), w.x, w.y);
+  }
+  refresh();
+};
+
+function refresh() {
+  $("money").textContent = `$ ${Math.floor(S.money)}`;
+  $("stats").innerHTML = `<span>${S.waves ? "Další vlna" : "Válka"} za <b>${Math.ceil(S.wave)} s</b></span>`
+    + `<span>Mloci <b>${S.newts.length}</b></span>`
+    + `<span>Hnízda <b>${S.nests.filter(n => n.hp > 0).length}</b></span>`
+    + `<span>Výzbroj mloků <b>${Math.floor(S.arms)}</b></span>`;
+  updaters.forEach(f => f());
+  $("pause").setAttribute("aria-pressed", paused);
+  $("speed").textContent = `Rychlost ${speed}×`;
+  $("trade").setAttribute("aria-pressed", S.trade);
+  $("trade").textContent = S.trade ? "✔ Obchodujete (+6/s)" : "Obchodovat s mloky";
+  if (S.log.length > shownLog) { shownLog = S.log.length; $("msg").textContent = S.log.at(-1); msgTimer = 7; }
+}
+
+let last = performance.now(), ui = 0;
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  const running = !paused && !$("dlg").open && !S.over;
+  if (running) {
+    for (let k = 0; k < speed; k++) step(S, dt);
+    clock += dt;
+    if ((msgTimer -= dt) <= 0) $("msg").textContent = "";
+  }
+  effects(running ? dt * speed : 0);
+  draw();
+  if ((ui += dt) > .15) { ui = 0; refresh(); drawRadar(); }
+  if (S.over && !$("dlg").open) show(S.over.won
+    ? `<h3>Vítězství</h3><p>Poslední hnízdo mlčí. Pan Povondra může jít klidně na ryby.</p><p>Trvalo to ${Math.round(S.t)} sekund a ${S.waves} vln.</p>`
+    : `<h3>Praha padla</h3><p>Pan Povondra se dívá, jak z Vltavy vystrkuje hlavu mlok. „To já jsem tenkrát pustil toho kapitána dovnitř,“ říká.</p><p>Vydrželi jste ${S.waves} vln.</p>`, "Nová hra");
+  requestAnimationFrame(frame);
+}
+
+fit(); reset(); fit(); refresh(); drawRadar(); show(HELP, "Do boje"); requestAnimationFrame(frame);
 </script>
 </body>
 </html>
