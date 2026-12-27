@@ -42,8 +42,8 @@
   .menu .sub { margin:4px 0 0; font:italic 14px Georgia,serif; color:#cfe3e6; }
   .menu .hero { display:flex; justify-content:center; align-items:flex-end; gap:8px; }
   .menu .hero img { width:38%; max-width:230px; height:auto; filter:drop-shadow(0 8px 8px #000a); }
-  .menu .track { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; margin-top:6px; }
-  .menu .track div { border:1px solid #5c6a70; background:#0008; padding:4px 3px; font-size:11px; color:#9fb0b6; }
+  .menu .track { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin-top:6px; }
+  .menu .track div { border:1px solid #5c6a70; background:#0008; padding:4px 1px; font-size:10px; overflow:hidden; color:#9fb0b6; }
   .menu .track b { display:block; font:bold 18px Georgia,serif; }
   .menu .track .done { border-color:#4c9a54; color:#bfe8c2; }
   .menu .track .now { border-color:#ffd94a; color:#fff1b0; box-shadow:0 0 10px #ffd94a66; }
@@ -53,7 +53,7 @@
   .menu #dlgBtns button b { display:block; font:bold 17px Georgia,serif; color:#ffe9a0; }
   .menu #dlgBtns button small { color:#b9c7cc; font-size:12px; }
   .menu #dlgBtns button.wide { grid-column:1 / -1; }
-  @media (max-width:520px) { .menu h1 { font-size:30px; } .menu #dlgBtns { grid-template-columns:1fr; } }
+  @media (max-width:520px) { .menu .track { grid-template-columns:repeat(4,1fr); } .menu h1 { font-size:30px; } .menu #dlgBtns { grid-template-columns:1fr; } }
   .grid.five { grid-template-columns:repeat(5,1fr); }
   .grid.five button { padding:3px 0; font-size:12px; }
   .news { background:#efe6d2; color:#23201a; font-family:Georgia,serif; padding:4px 18px 8px; margin-bottom:6px; }
@@ -101,7 +101,7 @@
 <script src="vendor/assets.js"></script>
 <script id="logic">
 // ---------- herní logika (bez DOM) ----------
-const W = 36, H = 22, PEACE = 90, NEST_HP = 3200;
+const W = 40, H = 40, PEACE = 90, NEST_HP = 3200;
 
 const BUILD = {
   tovarna:  { name:"Továrna",  cost:80,  hp:120, text:"+2 peníze za sekundu" },
@@ -123,7 +123,7 @@ const UNIT = {
 };
 // uhlí: ložiska vedle Prahy jsou chudší, vzdálenější bohatší (a nebezpečnější)
 const HARVEST = { capacity: 50, rate: 8, limit: 3 };
-const DEPOSITS = [[13, 8, 400], [22, 13, 400], [10, 13, 700], [25, 6, 700]];
+const DEPOSITS = [[-5, -3, 400], [4, 2, 400], [-7, 4, 700], [7, -6, 700]]; // posun od hlavního města
 // proud: Praha má vlastní, zbytek musí dodat elektrárny
 const POWER = { praha: 8, elektrarna: 12, tovarna: -3, kasarna: -1, lodenice: -2, delo: -3, silo: -2 };
 function power(s) {
@@ -134,34 +134,105 @@ function power(s) {
 const BOMB = { cost:150, cooldown:25, delay:1.6, radius:2.2, dmg:150, nest:350 };
 const canRecruit = (s, kind) => UNIT[kind].needs.every(n => buildings(s, n).length);
 
+// ----- mapy: zjednodušené obrysy zemí (zeměpisná délka a šířka) -----
+const MAPS = {
+  cesko: { city: "Praha", at: [14.43, 50.08], shape: [[12.1,50.3],[12.5,50.4],[13,50.5],[13.5,50.7],[14.3,50.9],[14.35,51.05],[14.65,50.9],[15,50.85],[15.2,51],[15.4,50.8],[15.9,50.7],[16.2,50.65],[16.4,50.65],[16.6,50.4],[16.25,50.4],[16.7,50.1],[17,50.2],[16.9,50.45],[17.4,50.28],[17.7,50.32],[17.9,50],[18.35,49.93],[18.6,49.9],[18.85,49.5],[18.4,49.35],[18.1,49.05],[17.7,48.85],[17.2,48.85],[16.95,48.6],[16.5,48.8],[16,48.75],[15.5,48.95],[15,49],[14.95,48.75],[14.7,48.6],[14,48.6],[13.8,48.8],[13.4,48.95],[13.1,49.1],[12.8,49.35],[12.4,49.75],[12.55,49.9]] },
+  tanamasa: { city: "Osada", at: [98.3, -0.18], shape: [[98,0.1],[98.2,0.22],[98.42,0.08],[98.5,-0.18],[98.68,-0.4],[98.6,-0.68],[98.4,-0.72],[98.28,-0.52],[98.08,-0.4],[97.98,-0.15]] },
+  francie: { city: "Paříž", at: [2.35, 48.85], shape: [[2.5,51.05],[1.6,50.9],[1.6,50.2],[0.2,49.7],[-1.1,49.35],[-1.9,49.7],[-1.5,48.65],[-3,48.85],[-4.75,48.4],[-4.2,47.8],[-2.2,47.2],[-1.2,46.2],[-1.25,44.6],[-1.8,43.4],[0.7,42.7],[3.2,42.4],[3.4,43.3],[4.8,43.4],[6.2,43.1],[7.5,43.8],[7,44.7],[6.8,45.9],[6.1,46.4],[7,47.3],[7.6,47.6],[8.2,49],[6.4,49.4],[4.8,50.1],[4.2,50.3]] },
+  louisiana: { city: "New Orleans", at: [-90.2, 30.05], shape: [[-94.05,33],[-91.15,33],[-90.9,32.3],[-91.55,31],[-89.7,31],[-89.85,30.7],[-89.6,30.2],[-89.1,29.9],[-89.4,29.1],[-90.1,29.2],[-90.8,29.05],[-91.4,29.4],[-92.2,29.55],[-93.85,29.7],[-93.7,30.3],[-93.55,31],[-94.05,32]] },
+  cina: { city: "Nanking", at: [118, 32.3], shape: [[80,42],[87,49],[97,42.7],[112,45],[117,49.5],[121,53],[127,50],[135,48],[130,42.5],[121,39],[122,37],[119,35],[122,31],[121,28],[117,23.5],[110,21],[106,22],[101,21],[98,24],[95,29],[86,28],[79,32],[75,37],[74,40]] },
+  senegambie: { city: "Dakar", at: [-16.3, 14.7], shape: [[-17.5,14.75],[-16.5,16.1],[-14.5,16.6],[-13.3,16.1],[-12.2,14.8],[-11.4,12.4],[-13.7,12.6],[-16.7,12.3],[-16.8,13.1],[-15.8,13.4],[-16.6,13.6],[-16.8,14.2]] },
+  britanie: { city: "Londýn", at: [-0.4, 51.55], shape: [[-5.7,50.05],[-3.5,50.2],[-1,50.75],[1.4,51.15],[0.9,51.5],[1.75,52.5],[0.3,52.95],[0,53.5],[-1.2,54.6],[-2,55.8],[-3,56],[-2,57.7],[-4,57.6],[-3,58.6],[-5,58.6],[-5.8,57.4],[-5.1,56.3],[-4.8,55],[-3,54.9],[-3.1,53.9],[-4.6,53.4],[-4.2,52.9],[-5.3,51.9],[-3,51.45],[-4.2,51.2]] },
+};
+
+// obrys se otočí tak, aby na izometrické obrazovce byl sever nahoře, a roztáhne na celou mřížku
+function layout(map) {
+  const mid = map.shape.reduce((a, p) => a + p[1], 0) / map.shape.length;
+  const flat = ([lon, lat]) => { const u = lon * Math.cos(mid * Math.PI / 180), v = lat * 1.6; return [(u - v) * Math.SQRT1_2, -(u + v) * Math.SQRT1_2]; };
+  const pts = map.shape.map(flat), lo = [0, 1].map(k => Math.min(...pts.map(p => p[k]))), hi = [0, 1].map(k => Math.max(...pts.map(p => p[k])));
+  const scale = Math.min((W - 7) / (hi[0] - lo[0]), (H - 7) / (hi[1] - lo[1]));
+  const fit = p => [(p[0] - (lo[0] + hi[0]) / 2) * scale + W / 2, (p[1] - (lo[1] + hi[1]) / 2) * scale + H / 2];
+  const poly = pts.map(fit);
+  const contains = (x, y) => {
+    let inside_ = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [ax, ay] = poly[i], [bx, by] = poly[j];
+      if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside_ = !inside_;
+    }
+    return inside_;
+  };
+  return { contains, capital: fit(flat(map.at)) };
+}
+
+// nejbližší čtverec pevniny (size × size) k bodu
+function landBlock(s, x, y, size, ok = () => true) {
+  let best = null, bd = 1e9;
+  for (let j = 1; j < H - size; j++) for (let i = 1; i < W - size; i++) {
+    const d = Math.hypot(i + size / 2 - x, j + size / 2 - y);
+    if (d >= bd || !ok(i, j)) continue;
+    let dry = true;
+    for (let dy = 0; dy < size && dry; dy++) for (let dx = 0; dx < size; dx++) if (!s.tiles[idx(i + dx, j + dy)].land) { dry = false; break; }
+    if (dry) { best = [i, j]; bd = d; }
+  }
+  return best;
+}
+
+// hnízdo z rohu mapy popluje k zemi, ale zůstane kus od břehu
+function offshore(s, [x, y]) {
+  const coast = [];
+  s.tiles.forEach((t, i) => { if (t.land) coast.push(centre(i)); });
+  for (let k = 0; k < 60; k++) {
+    if (coast.every(c => Math.hypot(c.x - x, c.y - y) > 5.5) === false) break;
+    x += (W / 2 - x) * .04; y += (H / 2 - y) * .04;
+  }
+  return [x, y];
+}
+
 // ----- nastavení bitvy: volná hra a mise kampaně -----
 const CORNERS = [[2, 2], [W - 2, 2], [2, H - 2], [W - 2, H - 2]];
 const FREE = {
-  peace: PEACE, period: 34, scale: 1, money: 220, rate: 6, armsRate: 1, giants: true, goal: "nests",
+  map: "cesko", peace: PEACE, period: 34, scale: 1, money: 220, rate: 6, armsRate: 1, giants: true, goal: "nests",
   nests: CORNERS, nestHp: NEST_HP, build: Object.keys(BUILD), units: Object.keys(UNIT), bombs: true,
   intro: "Kapitán van Toch přivedl mloky na scénu. Máte chvíli míru: stavějte.",
   war: "VÁLKA! „Haló, lidé! Potřebujeme mělčiny,“ skřehotá rozhlas. Mloci vyrážejí z hnízd.",
 };
 const MISSIONS = [
-  { ...FREE, title: "Perly z Tana Masa", goal: "money", target: 1600, peace: 60, period: 36, scale: .35, rate: 7, armsRate: .3,
+  { ...FREE, title: "Perly z Tana Masa", land: "Tana Masa", map: "tanamasa", goal: "money", target: 1600, peace: 60, period: 36, scale: .35, rate: 7, armsRate: .3,
     giants: false, factories: 4, build: ["tovarna", "elektrarna", "kasarna", "silo", "delo", "hraz"], units: ["vojak", "harvestr"], bombs: false, trade: "Perly za nože",
     story: "Kapitán van Toch našel mloky, kteří nosí perly. Chtějí za ně nože. Obchod je rychlá cesta k penězům, jen co s těmi noži budou dělat příště?",
-    task: "Nashromážděte <b>1600</b> peněz a ubraňte Prahu před divokými mloky. Stavte silo u uhlí, harvestr vydělá víc než továrna.",
+    task: "Nashromážděte <b>1600</b> peněz a ubraňte osadu před divokými mloky. Stavte silo u uhlí, harvestr vydělá víc než továrna.",
     intro: "Van Toch vyložil první bednu perel. Stavějte kasárny, dokud je klid.", war: "Divocí mloci lezou na břeh!",
     headline: "Perly zaplavují trh", outro: "Továrník Bondy si mne ruce. Pan Povondra je pyšný, že kapitána tenkrát pustil dovnitř." },
-  { ...FREE, title: "Salamander Syndicate", goal: "money", target: 3200, peace: 50, period: 32, scale: .6, money: 300, rate: 12, armsRate: .4,
+  { ...FREE, title: "Salamander Syndicate", land: "Francie", map: "francie", goal: "money", target: 3200, peace: 50, period: 32, scale: .6, money: 300, rate: 12, armsRate: .4,
     giants: false, factories: 4, build: Object.keys(BUILD), units: ["vojak", "clun", "plamen", "harvestr"], bombs: false, trade: "Mločí práce",
-    story: "Mlok už není kuriozita, ale pracovní síla. Syndikát ho prodává po celém světě a s ním i nářadí a třaskaviny. Akcionáři chtějí výnosy.",
+    story: "Mlok už není kuriozita, ale pracovní síla a na francouzském pobřeží staví hráze a přístavy. Syndikát ho prodává po celém světě a s ním i nářadí a třaskaviny. Akcionáři chtějí výnosy.",
     task: "Vydělejte <b>3200</b> peněz. Máte nově loděnici a čluny. Nejvýš 4 továrny a 3 harvestry.",
     intro: "Valná hromada Syndikátu schválila nové dodávky mlokům.", war: "Vzpoura! Část mloků odmítá pracovat a útočí.",
     headline: "Rekordní dividenda Syndikátu", outro: "Mloků je už víc než lidí. V rozhlase se poprvé ozval skřehotavý hlas, který se představil jako Chief Salamander." },
-  { ...FREE, title: "Válka s mloky", goal: "survive", units: ["vojak", "clun", "tank", "plamen", "houfnice", "harvestr"], waves: 7, peace: 60, money: 420, scale: .85,
-    story: "„Haló, lidé! Potřebujeme mělčiny. Vaše pevniny rozbijeme.“ Mloci se prokopávají ku Praze a jejich zbraně jsou ty, které jste jim dodali.",
-    task: "Ubraňte Prahu před <b>7 vlnami</b>. Nově máte tanky a hlubinné pumy.",
-    intro: "Mobilizace! Do první vlny zbývá minuta.",
-    headline: "Praha se ubránila", outro: "Mloci se stáhli do moře. Jejich velitel ale žije a sbírá novou armádu." },
-  { ...FREE, title: "Chief Salamander", goal: "chief", peace: 45, scale: .8, money: 650, nests: [[2, 2]], nestHp: 10000, nestDmg: 10, chief: true,
-    story: "Průzkum našel hnízdo, odkud Chief Salamander řídí válku. Sám je hlídá, obrovský a zkušený. Až hnízdo zeslábne, vyrazí na Prahu.",
+  { ...FREE, title: "Zemětřesení v Louisianě", land: "USA", map: "louisiana", goal: "survive", waves: 5, peace: 60, money: 450, scale: .75,
+    units: ["vojak", "clun", "tank", "plamen", "harvestr"],
+    story: "Pobřeží Louisiany se v noci propadlo do moře. Rozhlas skřehotá, že to nebylo zemětřesení: mloci si vyrábějí nové mělčiny.",
+    task: "Ubraňte New Orleans před <b>5 vlnami</b>. Nově máte tanky a hlubinné pumy.",
+    intro: "Mobilizace v Louisianě! Do první vlny zbývá minuta.",
+    headline: "New Orleans drží", outro: "Prezident vyjednává o náhradě škod. Mloci mezitím kopou na druhém konci světa." },
+  { ...FREE, title: "Potopa v Číně", land: "Čína", map: "cina", goal: "survive", waves: 6, peace: 60, money: 450, scale: .8,
+    units: ["vojak", "clun", "tank", "plamen", "houfnice", "harvestr"],
+    story: "V Číně zmizely pod hladinou celé kraje. Velmoci protestují, ale Syndikát dodává mlokům dál.",
+    task: "Ubraňte Nanking před <b>6 vlnami</b>. Nově máte houfnice.",
+    intro: "Uprchlíci míří k Nankingu. Připravte obranu.",
+    headline: "Nanking zachráněn", outro: "Svět se uklidňuje, že je to daleko. Pan Povondra si to myslí také." },
+  { ...FREE, title: "Líhně v Senegambii", land: "Senegambie", map: "senegambie", goal: "nests", nests: [CORNERS[0], CORNERS[2]], peace: 60, money: 500, scale: .8,
+    story: "U afrického pobřeží si mloci vybudovali dvě velké líhně. Kdo je zničí, získá čas pro celý svět.",
+    task: "Zničte <b>obě hnízda</b> a ubraňte Dakar. Nově máte vzducholodě.",
+    intro: "Flotila dorazila k Dakaru. Postavte loděnici.", war: "Mloci brání líhně!",
+    headline: "Líhně v troskách", outro: "Poprvé ustoupili. Jejich velitel ale odpovídá ultimátem." },
+  { ...FREE, title: "Britské ultimátum", land: "Británie", map: "britanie", goal: "survive", waves: 7, peace: 60, money: 420, scale: .85,
+    story: "„Haló, lidé! Potřebujeme mělčiny. Vaše pevniny rozbijeme.“ Britové odmítli vyklidit pobřeží a mloci se prokopávají k Londýnu se zbraněmi, které jste jim dodali.",
+    task: "Ubraňte Londýn před <b>7 vlnami</b>. Máte všechny zbraně.",
+    intro: "Admiralita vyhlásila pohotovost. Do první vlny zbývá minuta.",
+    headline: "Londýn se ubránil", outro: "Ve Vaduzu se svolává konference. Zatímco diplomaté jednají, z Labe a Vltavy hlásí podivné hlavy nad hladinou." },
+  { ...FREE, title: "Chief Salamander u Prahy", land: "Česko", map: "cesko", goal: "chief", peace: 45, scale: .8, money: 650, nests: [[2, 2]], nestHp: 10000, nestDmg: 10, chief: true,
+    story: "Mloci dorazili až do Čech. Průzkum našel hnízdo, odkud Chief Salamander řídí válku. Sám je hlídá, obrovský a zkušený. Až hnízdo zeslábne, vyrazí na Prahu.",
     task: "Zničte <b>hnízdo</b> v rohu mapy a zabijte <b>Chief Salamandra</b>.",
     intro: "Admiralita vypravuje flotilu. Postavte loděnici.", war: "Chief Salamander vyslal první stráže.",
     outro: "Bez velitele se mloci rozpadli na západní a východní a pustili se do sebe." },
@@ -190,25 +261,30 @@ const isCoast = (s, i) => s.tiles[i].land && around(i).some(n => !s.tiles[n].lan
 
 function newGame(rng = Math.random, cfg = FREE) {
   const tiles = [];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const nx = (x + .5 - W / 2) / (W * .40), ny = (y + .5 - H / 2) / (H * .39);
-    const a = Math.atan2(ny, nx);
-    const edge = 1 + .13 * Math.sin(3 * a + 1) + .09 * Math.sin(7 * a);
-    tiles.push({ land: Math.hypot(nx, ny) < edge, hp: 40, dam: false, b: null, ore: 0 });
-  }
+  const map = MAPS[cfg.map], shape = layout(map);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+    tiles.push({ land: shape.contains(x + .5, y + .5), hp: 40, dam: false, b: null, ore: 0 });
   const s = {
     cfg, rng, tiles, t: 0, money: cfg.money, trade: false, arms: cfg.arms || 0, wave: cfg.peace, waves: 0,
     newts: [], units: [], shots: [], rally: {}, guard: false, bombs: [], bombReady: 0, blasts: 0, over: null, log: [], nextId: 1,
-    nests: cfg.nests.map(([x, y]) => ({ x, y, hp: cfg.nestHp, max: cfg.nestHp })),
+    nests: [],
   };
-  s.praha = { x: Math.floor(W / 2), y: Math.floor(H / 2) };
-  for (const [x, y, ore] of DEPOSITS) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-    const t = s.tiles[idx(x + dx, y + dy)];
-    if (t.land) t.ore = ore;
+  const wide = landBlock(s, ...shape.capital, 3), home = wide || landBlock(s, ...shape.capital, 1);
+  s.praha = { x: home[0] + (wide ? 1 : 0), y: home[1] + (wide ? 1 : 0) };
+  s.city = map.city;
+  // ložiska: čtverce pevniny co nejblíž zadanému posunu od města
+  const taken = [];
+  for (const [dx, dy, ore] of DEPOSITS) {
+    const free = (i, j) => Math.hypot(i + .5 - s.praha.x, j + .5 - s.praha.y) > 3 && taken.every(([a, b]) => Math.abs(a - i) > 2 || Math.abs(b - j) > 2);
+    const spot = landBlock(s, s.praha.x + dx, s.praha.y + dy, 2, free);
+    if (!spot) continue;
+    taken.push(spot);
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) s.tiles[idx(spot[0] + a, spot[1] + b)].ore = ore;
   }
+  s.nests = cfg.nests.map(c => { const [x, y] = offshore(s, c); return { x, y, hp: cfg.nestHp, max: cfg.nestHp }; });
   s.tiles[idx(s.praha.x, s.praha.y)].b = { type: "praha", hp: 500, max: 500, cool: 0 };
   const chiefHp = Math.round(2800 * (cfg.hpScale ?? 1));
-  if (cfg.chief) s.newts.push({ x: 4, y: 3.6, hp: chiefHp, max: chiefHp, giant: true, boss: true, warrior: false, cool: 0 });
+  if (cfg.chief) s.newts.push({ x: s.nests[0].x + 2, y: s.nests[0].y + 1.6, hp: chiefHp, max: chiefHp, giant: true, boss: true, warrior: false, cool: 0 });
   say(s, cfg.intro);
   return s;
 }
@@ -588,8 +664,8 @@ function lights(target) {
 }
 const sun = lights(scene);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 80 });
+sun.shadow.mapSize.set(3072, 3072);
+Object.assign(sun.shadow.camera, { left: -31, right: 31, top: 31, bottom: -31, near: 1, far: 100 });
 sun.shadow.bias = -.0006;
 
 // ----- pomocníci na modely -----
@@ -784,7 +860,7 @@ function buildingModel(type) {
   const g = new THREE.Group();
   const add = (o, x = 0, y = 0, z = 0) => { o.position.set(x, y, z); g.add(o); return o; };
   if (type !== "hraz") add(compact((() => { const b = new THREE.Group(); box(b, "#77705f", 0, 0, 0, .98, .035, .98); return b; })()));
-  if (type === "praha") add(compact(makePraha()));
+  if (type === "praha") add(S && S.city !== "Praha" ? prop("castle", 1.25) : compact(makePraha()));
   else if (type === "tovarna") add(prop("factory", 1.15), 0, .03);
   else if (type === "kasarna") {
     add(prop("barracks", 1.1), 0, .03, -.06);
@@ -1699,7 +1775,7 @@ function updateCamera() {
 }
 function clampCam() {
   if (!cam) return;
-  cam.z = Math.max(1, Math.min(6, cam.z));
+  cam.z = Math.max(1, Math.min(8, cam.z));
   cam.x = Math.max(2, Math.min(W - 2, cam.x)); cam.y = Math.max(2, Math.min(H - 2, cam.y));
   updateCamera();
 }
@@ -1734,7 +1810,7 @@ function reset(cfg = FREE, lvl = level) {
   models.clear();
   for (const p of particles) scene.remove(p.s);
   particles.length = 0;
-  cam = { x: S.praha.x + .5, y: S.praha.y + .5, z: cv.clientWidth < 700 ? 3.4 : 2.2 };
+  cam = { x: S.praha.x + .5, y: S.praha.y + .5, z: cv.clientWidth < 700 ? 4.6 : 3 };
   updateCamera();
   $("msg").textContent = "";
 }
@@ -1887,7 +1963,7 @@ function music() {
 for (const type of ["pointerdown", "keydown"]) addEventListener(type, audioStart, true);
 
 // ----- kampaň: postup se ukládá v prohlížeči -----
-const SAVE = "mloci-kampan";
+const SAVE = "mloci-kampan2";
 let campaign = { mission: 0, arms: 0 };
 try { Object.assign(campaign, JSON.parse(localStorage.getItem(SAVE) || "{}")); } catch {}
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(campaign)); } catch {} };
@@ -1901,13 +1977,13 @@ const GAME = "mloci-hra";
 function saveGame() {
   if (!S || !S.t || S.over) return;
   const { cfg, rng, shots, ...state } = S;
-  try { localStorage.setItem(GAME, JSON.stringify({ v: 1, mission: current, arms: cfg.arms || 0, level: cfg.level, groups: groups.map(g => [...g]), state })); } catch {}
+  try { localStorage.setItem(GAME, JSON.stringify({ v: 2, mission: current, arms: cfg.arms || 0, level: cfg.level, groups: groups.map(g => [...g]), state })); } catch {}
 }
 const dropGame = () => { try { localStorage.removeItem(GAME); } catch {} };
 function savedGame() {
   try {
     const g = JSON.parse(localStorage.getItem(GAME));
-    return g && g.v === 1 && (g.mission < 0 || MISSIONS[g.mission]) ? g : null;
+    return g && g.v === 2 && (g.mission < 0 || MISSIONS[g.mission]) ? g : null;
   } catch { return null; }
 }
 function resume(g) {
@@ -1934,8 +2010,8 @@ function menu() {
   const item = (title, note) => `<b>${title}</b><small>${note}</small>`;
   const buttons = [], game = savedGame();
   if (game) buttons.push([item("Pokračovat v rozehrané", `${game.mission < 0 ? "volná bitva" : "mise " + (game.mission + 1)}, ${LEVELS[game.level]?.name.toLowerCase() || "normální"}`), () => resume(game), "m-resume"]);
-  if (started) buttons.push([item("Pokračovat v kampani", `mise ${campaign.mission + 1}: ${MISSIONS[campaign.mission].title}`), () => briefing(campaign.mission), "m-next-mission"]);
-  buttons.push([item(started || done ? "Nová kampaň" : "Kampaň", "čtyři mise podle románu"), () => { campaign = { mission: 0, arms: 0 }; save(); dropGame(); briefing(0); }, "m-camp"]);
+  if (started) buttons.push([item("Pokračovat v kampani", `mise ${campaign.mission + 1}: ${MISSIONS[campaign.mission].land}`), () => briefing(campaign.mission), "m-next-mission"]);
+  buttons.push([item(started || done ? "Nová kampaň" : "Kampaň", "sedm zemí, na konci Praha"), () => { campaign = { mission: 0, arms: 0 }; save(); dropGame(); briefing(0); }, "m-camp"]);
   buttons.push([item("Volná bitva", "zničte všechna čtyři hnízda"), () => { current = -1; reset(FREE); }, "dlgOk"]);
   const keys = Object.keys(LEVELS);
   buttons.push([item(`Obtížnost: ${LEVELS[level].name}`, `${"★".repeat(keys.indexOf(level) + 1)}${"☆".repeat(2 - keys.indexOf(level))} klepnutím změníte`), () => {
@@ -1945,13 +2021,13 @@ function menu() {
   }, "m-level"]);
   show(`<h1>Válka s mloky</h1><p class="sub">strategie na motivy románu Karla Čapka</p>
     <div class="hero"><img src="${art[0]}" alt="mlok s harpunou"><img src="${art[1]}" alt="Praha"></div>
-    <div class="track">${MISSIONS.map((m, i) => `<div class="${i < done ? "done" : i === done ? "now" : ""}"><b>${i < done ? "✔" : i + 1}</b>${m.title}</div>`).join("")}</div>`, buttons, "menu");
+    <div class="track">${MISSIONS.map((m, i) => `<div class="${i < done ? "done" : i === done ? "now" : ""}"><b>${i < done ? "✔" : i + 1}</b>${m.land}</div>`).join("")}</div>`, buttons, "menu");
 }
 
 function briefing(n) {
   const m = MISSIONS[n];
   current = n; reset({ ...m, arms: campaign.arms });
-  show(paper(m.title, `<p>${m.story}</p><p><b>Úkol:</b> ${m.task}</p>`
+  show(paper(m.title, `<p><i>Mise ${n + 1} z ${MISSIONS.length}: ${m.land}</i></p><p>${m.story}</p><p><b>Úkol:</b> ${m.task}</p>`
     + (campaign.arms ? `<p class="warn">Mloci už od vás mají výzbroj: <b>${campaign.arms}</b>. Budou silnější.</p>` : "")),
     [["Do boje", null, "m-go"], ["Zpět do nabídky", menu]]);
 }
@@ -1963,7 +2039,9 @@ function showEnd() {
     ? `<h3>Vítězství</h3><p>Poslední hnízdo mlčí. Pan Povondra může jít klidně na ryby.</p><p>Trvalo to ${Math.round(S.t)} sekund a ${S.waves} vln.</p>`
     : `<h3>Praha padla</h3><p>Pan Povondra se dívá, jak z Vltavy vystrkuje hlavu mlok. „To já jsem tenkrát pustil toho kapitána dovnitř,“ říká.</p><p>Vydrželi jste ${S.waves} vln.</p>`,
     [["Nová hra", () => reset(FREE), "dlgOk"], ["Nabídka", menu]]);
-  if (!won) return show(paper("Praha padla", `<p>Pan Povondra se dívá, jak z Vltavy vystrkuje hlavu mlok. „To já jsem tenkrát pustil toho kapitána dovnitř,“ říká.</p>`),
+  if (!won) return show(paper(S.city === "Praha" ? "Praha padla" : `Mloci obsadili ${S.city === "Osada" ? "osadu" : "město " + S.city}`,
+    S.city === "Praha" ? `<p>Pan Povondra se dívá, jak z Vltavy vystrkuje hlavu mlok. „To já jsem tenkrát pustil toho kapitána dovnitř,“ říká.</p>`
+      : `<p>Spojení s městem se přerušilo. Pan Povondra doma v Praze vrtí hlavou nad novinami.</p>`),
     [["Zkusit misi znovu", () => briefing(current), "m-retry"], ["Nabídka", menu]]);
   const arms = Math.floor(S.arms), gained = arms - campaign.arms;
   campaign = { mission: current + 1, arms }; save();

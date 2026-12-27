@@ -8,7 +8,7 @@ Hra v prohlížeči na motivy románu Karla Čapka. Žádná instalace, běží 
 
 **Cíl volné bitvy:** torpédovými čluny zničit všechna čtyři hnízda mloků a neztratit Prahu.
 
-**Kampaň:** čtyři mise (perly, Salamander Syndicate, válka, Chief Salamander). Zbraně prodané mlokům se přenášejí do dalších misí, postup se ukládá v prohlížeči. K dispozici je i volná bitva. V nabídce se volí obtížnost (lehká, normální, těžká) a rozehraná hra se ukládá sama.
+**Kampaň:** sedm misí v různých zemích (Tana Masa, Francie, USA, Čína, Senegambie, Británie, Česko), na konci Praha. Mapy mají zjednodušený tvar skutečných zemí. Zbraně prodané mlokům se přenášejí do dalších misí, postup se ukládá v prohlížeči. K dispozici je i volná bitva na mapě Česka.
 
 **Proud:** budovy potřebují elektřinu, kterou dodávají elektrárny. Bez ní děla pálí pomalu a továrny jedou napůl.
 
