@@ -14,6 +14,8 @@ Hra v prohlížeči na motivy románu Karla Čapka. Žádná instalace, běží 
 
 **Telegramy:** před každou misí se rozhodujete, jestli mlokům něco prodáte. **Zvláštní mloci:** od pozdějších vln útočí sapéři a mločí děla.
 
+**Mapy** mají sousední země (mloci je ukrajují), hory a řeky s mosty. **Divocí mloci** vylézají i mimo hnízda. **Obchod** vynáší a zpomaluje útoky, ale vyzbrojuje mloky.
+
 **Uhlí:** postavíte-li silo, harvestr sám těží na ložiscích a vozí peníze. Vzdálenější ložiska jsou bohatší.
 
 **Jednotky:** vojáci, plamenometčíci, tanky, houfnice, čluny, vzducholodě a harvestr. **Skupiny** jako v C&C: Ctrl + číslo uloží, číslo vybere, dvojí stisk na ně skočí.

@@ -104,7 +104,7 @@
 <script src="vendor/assets.js"></script>
 <script id="logic">
 // ---------- herní logika (bez DOM) ----------
-const W = 40, H = 40, PEACE = 90, NEST_HP = 3200;
+const W = 56, H = 56, PEACE = 90, NEST_HP = 3200;
 
 const BUILD = {
   tovarna:  { name:"Továrna",  cost:80,  hp:120, text:"+2 peníze za sekundu" },
@@ -113,8 +113,8 @@ const BUILD = {
   delo:     { name:"Dělo",     cost:60,  hp:150, range:4.5, dmg:14, text:"samo pálí na mloky" },
   elektrarna: { name:"Elektrárna", cost:90, hp:180, text:"dodává proud (+12) továrnám, dělům a dalším budovám" },
   silo:     { name:"Silo",     cost:180, hp:250, text:"sem harvestr vozí uhlí; první harvestr dostanete k silu zdarma" },
-  mesto:    { name:"Město",    cost:0, hp:450, town:true },
-  pristav:  { name:"Přístav",  cost:0, hp:450, town:true },
+  mesto:    { name:"Město",    cost:0, hp:800, town:true },
+  pristav:  { name:"Přístav",  cost:0, hp:800, town:true },
   hraz:     { name:"Hráz",     cost:15,  coast:true, text:"pobřeží vydrží mnohem déle" },
 };
 const BUILDABLE = Object.keys(BUILD).filter(k => !BUILD[k].town);
@@ -140,6 +140,74 @@ function power(s) {
 const BOMB = { cost:150, cooldown:25, delay:1.6, radius:2.2, dmg:150, nest:350 };
 const canRecruit = (s, kind) => UNIT[kind].needs.every(n => buildings(s, n).length);
 
+// ----- okolí map: sousední země, hory a řeky (zjednodušeně podle skutečnosti) -----
+const GEO = {
+  cesko: {
+    near: [["Německo", [[9,52.5],[14.6,52.5],[14.7,51],[13.2,49.3],[13.8,48.5],[12.8,47.6],[9,47.6]]],
+           ["Polsko", [[14.6,52.8],[21,52.8],[21,49.8],[19,49.4],[17,50],[14.7,51]]],
+           ["Slovensko", [[18.8,49.55],[21,49.6],[21,47.7],[17.2,47.7],[16.9,48.6],[17.8,48.9]]],
+           ["Rakousko", [[12.8,47.6],[13.8,48.6],[15,49],[17,48.7],[17.2,47],[12.8,46.8]]]],
+    hills: [[12.9,49.15,13.9,48.75,1.6],[12.45,50.3,14,50.75,1.3],[15.4,50.78,16,50.68,1.3],[16.5,50.3,17.3,50.05,1.6],[18.1,49.45,18.75,49.45,1.3],[15.2,49.35,16.1,49.65,.9]],
+    rivers: [[[14.35,48.55],[14.45,49.1],[14.35,49.6],[14.43,50.08],[14.47,50.35],[14.15,50.62],[13.8,51],[12,52],[10,53.8]],
+             [[15.75,50.65],[15.85,50.2],[15.2,50.03],[14.47,50.35]],
+             [[17,50.1],[17.25,49.6],[17.3,49.1],[17,48.6],[16.9,48.2],[18.5,47.7],[21,46.8]]],
+  },
+  tanamasa: {
+    near: [["Sumatra", [[98.95,0.75],[99.6,0.75],[99.8,-1.1],[99.35,-0.9],[99.05,-0.2]]],
+           ["Tanah Bala", [[98.15,-0.85],[98.55,-0.82],[98.75,-1.05],[98.3,-1.1]]],
+           ["Pini", [[98.35,0.35],[98.8,0.42],[98.85,0.2],[98.5,0.15]]]],
+    hills: [[98.2,0,98.4,-0.35,.8]],
+    rivers: [[[98.3,-0.2],[98.15,-0.05],[97.8,0.1]]],
+  },
+  francie: {
+    near: [["Belgie", [[2.5,51.3],[4,51.6],[6.3,50.8],[6,49.4],[4.2,49.8]]],
+           ["Německo", [[6,49.4],[6.3,51.8],[12,51.8],[12,47.5],[7.6,47.5],[8.2,49]]],
+           ["Švýcarsko", [[5.9,46.2],[7,47.4],[9.6,47.6],[10.4,46.8],[8.5,45.9],[6.8,45.9]]],
+           ["Itálie", [[6.8,45.9],[8.5,46],[12,46.5],[12.5,44],[10,44],[7.5,43.8]]],
+           ["Španělsko", [[-9,43.7],[-1.8,43.4],[0.7,42.8],[3.2,42.4],[1,40.5],[-9,40]]],
+           ["Británie", [[-5.5,50.2],[1.4,51.2],[1.7,52.5],[-5,52]]]],
+    hills: [[6.6,45.9,7,44.4,2.4],[-1,43.1,2.5,42.6,1.7],[2.6,45.6,3.8,44.6,1.8],[6.8,47.8,7.2,48.6,1]],
+    rivers: [[[4.5,47.5],[3.4,48.3],[2.35,48.85],[1.2,49.3],[0.1,49.45],[-.8,50]],
+             [[4,44.8],[3.5,46],[2.5,47.3],[0.7,47.4],[-2.2,47.25],[-3.5,46.8]],
+             [[6.5,46.4],[4.85,45.75],[4.8,44],[4.6,43.3],[4.6,42.3]]],
+  },
+  louisiana: {
+    near: [["Texas", [[-96.5,33.8],[-94.05,33.8],[-93.7,30.2],[-93.85,29.65],[-96.5,28.3]]],
+           ["Arkansas", [[-94.05,33],[-91.15,33],[-90.5,34.6],[-94.4,34.6]]],
+           ["Mississippi", [[-90.9,32.3],[-91.55,31],[-89.7,31],[-89.6,30.2],[-88,30.3],[-88,34.6],[-90.5,34.6]]]],
+    hills: [],
+    rivers: [[[-90.6,34.6],[-91,33],[-90.9,32.3],[-91.55,31],[-91.2,30.45],[-90.2,29.95],[-89.4,29.2],[-89,28.6]],
+             [[-94.1,33.6],[-93.2,32.2],[-92.4,31.3],[-91.55,31]]],
+  },
+  cina: {
+    near: [["Mongolsko", [[87,49],[97,52],[117,50],[112,45],[97,42.7]]],
+           ["Rusko", [[70,56],[142,56],[141,48],[130,42.5],[127,50],[117,50],[97,52],[87,49],[80,50]]],
+           ["Korea", [[124,40.2],[130,42.5],[129.3,35],[126.3,34.5],[125,38]]],
+           ["Indočína", [[98,24],[106,22.5],[109,15],[105,8],[99,10],[97,17]]],
+           ["Indie", [[70,34],[79,32],[86,28],[95,29],[98,24],[92,21],[80,10],[70,20]]],
+           ["Turkestán", [[68,45],[80,50],[87,49],[80,42],[74,40],[68,37]]]],
+    hills: [[79,31.5,97,28.5,2.6],[78,36,95,35.5,1.8],[76,41.5,90,43,1.5],[102,33.5,112,33.5,1],[101,27,104,31,1.4]],
+    rivers: [[[92,33],[101,28],[105,29],[111,30.5],[118,32.3],[121.5,31.7],[124,31.5]],
+             [[97,35],[104,36],[109,40],[112,36],[118,37.5],[121,38]]],
+  },
+  senegambie: {
+    near: [["Mauritánie", [[-16.5,16.1],[-16.3,20],[-8,20],[-11,15.5],[-12.2,14.8],[-14.5,16.6]]],
+           ["Súdán", [[-12.2,14.8],[-11,15.5],[-8,16],[-8,12],[-11.4,12.4]]],
+           ["Guinea", [[-16.7,12.3],[-13.7,12.6],[-11.4,12.4],[-8,12],[-9,9],[-13,9],[-15,11]]]],
+    hills: [[-12.3,12.6,-11.5,12.9,1.2]],
+    rivers: [[[-11,13],[-12,14.6],[-13.4,16],[-15,16.6],[-16.5,16.05],[-17.6,16]],
+             [[-12.5,12.6],[-13.8,13.5],[-15.2,13.6],[-16.6,13.45],[-17.6,13.4]]],
+  },
+  britanie: {
+    near: [["Irsko", [[-10,51.6],[-6.2,52.2],[-6,54],[-7.3,55.3],[-10,54.3]]],
+           ["Francie", [[-4.8,48.4],[-1.9,49.7],[1.6,50.2],[2.5,51],[5,51],[5,47],[-2,47.3]]],
+           ["Nizozemí", [[3.4,51.4],[4.6,52.9],[7,53.4],[7,51],[4,51]]]],
+    hills: [[-5.3,57.6,-3.8,56.8,1.7],[-2.3,54.9,-1.9,53.5,.9],[-3.9,53,-3.4,52,1.1]],
+    rivers: [[[-2.2,51.7],[-1.3,51.75],[-.4,51.55],[.5,51.5],[1.6,51.6]],
+             [[-3,52.3],[-2.2,52.4],[-2.4,51.7],[-3.4,51.35],[-4.3,51.3]]],
+  },
+};
+
 // ----- mapy: zjednodušené obrysy zemí (zeměpisná délka a šířka) -----
 const MAPS = {
   cesko: { city: "Praha", at: [14.43, 50.08], shape: [[12.1,50.3],[12.5,50.4],[13,50.5],[13.5,50.7],[14.3,50.9],[14.35,51.05],[14.65,50.9],[15,50.85],[15.2,51],[15.4,50.8],[15.9,50.7],[16.2,50.65],[16.4,50.65],[16.6,50.4],[16.25,50.4],[16.7,50.1],[17,50.2],[16.9,50.45],[17.4,50.28],[17.7,50.32],[17.9,50],[18.35,49.93],[18.6,49.9],[18.85,49.5],[18.4,49.35],[18.1,49.05],[17.7,48.85],[17.2,48.85],[16.95,48.6],[16.5,48.8],[16,48.75],[15.5,48.95],[15,49],[14.95,48.75],[14.7,48.6],[14,48.6],[13.8,48.8],[13.4,48.95],[13.1,49.1],[12.8,49.35],[12.4,49.75],[12.55,49.9]] },
@@ -152,32 +220,75 @@ const MAPS = {
 };
 
 // obrys se otočí tak, aby na izometrické obrazovce byl sever nahoře, a roztáhne na celou mřížku
-function layout(map) {
+function layout(map, size = .56) {
   const mid = map.shape.reduce((a, p) => a + p[1], 0) / map.shape.length;
   const flat = ([lon, lat]) => { const u = lon * Math.cos(mid * Math.PI / 180), v = lat * 1.6; return [(u - v) * Math.SQRT1_2, -(u + v) * Math.SQRT1_2]; };
   const pts = map.shape.map(flat), lo = [0, 1].map(k => Math.min(...pts.map(p => p[k]))), hi = [0, 1].map(k => Math.max(...pts.map(p => p[k])));
-  const scale = Math.min((W - 7) / (hi[0] - lo[0]), (H - 7) / (hi[1] - lo[1]));
+  const scale = Math.min(W * size / (hi[0] - lo[0]), H * size / (hi[1] - lo[1]));
   const fit = p => [(p[0] - (lo[0] + hi[0]) / 2) * scale + W / 2, (p[1] - (lo[1] + hi[1]) / 2) * scale + H / 2];
   const poly = pts.map(fit);
-  const contains = (x, y) => {
+  const inPoly = (pts, x, y) => {
     let inside_ = false;
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const [ax, ay] = poly[i], [bx, by] = poly[j];
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[j];
       if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside_ = !inside_;
     }
     return inside_;
   };
-  return { contains, capital: fit(flat(map.at)), place: at => fit(flat(at)) };
+  const contains = (x, y) => inPoly(poly, x, y);
+  return { contains, inPoly, capital: fit(flat(map.at)), place: at => fit(flat(at)) };
 }
 
 // nejbližší čtverec pevniny (size × size) k bodu
+// sestaví svět: domácí země, sousedé, hory a řeky s mosty
+function makeWorld(key) {
+  const map = MAPS[key], geo = GEO[key], shape = layout(map, key === "britanie" || key === "tanamasa" ? .62 : .54);
+  const near = geo.near.map(([name, pts]) => ({ name, pts: pts.map(shape.place) }));
+  const tiles = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const cx = x + .5, cy = y + .5, home = shape.contains(cx, cy);
+    const at = home || Math.hypot(cx - W / 2, cy - H / 2) > W * .47 ? -1 : near.findIndex(n => shape.inPoly(n.pts, cx, cy));
+    tiles.push({ land: home || at >= 0, near: at, hp: at >= 0 ? 16 : 40, dam: false, b: null, ore: 0 });
+  }
+  const capital = shape.capital;
+  for (const [lon, lat, lon2, lat2, r] of geo.hills) { // pohoří: pás kolem úsečky
+    const a = shape.place([lon, lat]), b = shape.place([lon2, lat2]), dx = b[0] - a[0], dy = b[1] - a[1];
+    tiles.forEach((t, i) => {
+      const x = i % W + .5, y = Math.floor(i / W) + .5;
+      const u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      if (t.land && Math.hypot(x - a[0] - dx * u, y - a[1] - dy * u) < r && Math.hypot(x - capital[0], y - capital[1]) > 3.5) t.rock = true;
+    });
+  }
+  for (const line of geo.rivers) { // řeka: souvislá řada políček (i po hranách), občas most
+    let prev = null, n = 3;
+    for (let k = 1; k < line.length; k++) {
+      const a = shape.place(line[k - 1]), b = shape.place(line[k]), steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 3);
+      for (let q = 0; q <= steps; q++) {
+        const x = Math.floor(a[0] + (b[0] - a[0]) * q / steps), y = Math.floor(a[1] + (b[1] - a[1]) * q / steps);
+        if (!inside(x, y) || (prev && prev[0] === x && prev[1] === y)) continue;
+        const cells = prev && prev[0] !== x && prev[1] !== y ? [[x, prev[1]], [x, y]] : [[x, y]];
+        for (const [i, j] of cells) {
+          const t = tiles[idx(i, j)];
+          if (!t.land || Math.hypot(i + .5 - capital[0], j + .5 - capital[1]) < 1.6) continue;
+          Object.assign(t, { land: false, river: true, rock: false, bridge: ++n % 7 === 0 });
+        }
+        prev = [x, y];
+      }
+    }
+  }
+  return { tiles, shape, map, near: near.map(n => n.name) };
+}
+
 function landBlock(s, x, y, size, ok = () => true) {
   let best = null, bd = 1e9;
   for (let j = 1; j < H - size; j++) for (let i = 1; i < W - size; i++) {
     const d = Math.hypot(i + size / 2 - x, j + size / 2 - y);
     if (d >= bd || !ok(i, j)) continue;
     let dry = true;
-    for (let dy = 0; dy < size && dry; dy++) for (let dx = 0; dx < size; dx++) if (!s.tiles[idx(i + dx, j + dy)].land) { dry = false; break; }
+    for (let dy = 0; dy < size && dry; dy++) for (let dx = 0; dx < size; dx++) {
+      const t = s.tiles[idx(i + dx, j + dy)];
+      if (!t.land || t.rock || t.near >= 0) { dry = false; break; }
+    }
     if (dry) { best = [i, j]; bd = d; }
   }
   return best;
@@ -203,16 +314,16 @@ const FREE = {
   war: "VÁLKA! „Haló, lidé! Potřebujeme mělčiny,“ skřehotá rozhlas. Mloci vyrážejí z hnízd.",
 };
 const MISSIONS = [
-  { ...FREE, title: "Perly z Tana Masa", land: "Tana Masa", map: "tanamasa", goal: "money", target: 1600, peace: 60, period: 36, scale: .35, rate: 7, armsRate: .3,
+  { ...FREE, title: "Perly z Tana Masa", land: "Tana Masa", map: "tanamasa", goal: "money", target: 2200, peace: 60, period: 36, scale: .35, rate: 7, armsRate: .3,
     giants: false, specials: false, factories: 4, build: ["tovarna", "elektrarna", "kasarna", "silo", "delo", "hraz"], units: ["vojak", "harvestr"], bombs: false, trade: "Perly za nože",
     story: "Kapitán van Toch našel mloky, kteří nosí perly. Chtějí za ně nože. Obchod je rychlá cesta k penězům, jen co s těmi noži budou dělat příště?",
-    task: "Nashromážděte <b>1600</b> peněz a ubraňte osadu před divokými mloky. Stavte silo u uhlí, harvestr vydělá víc než továrna.",
+    task: "Nashromážděte <b>2200</b> peněz a ubraňte osadu před divokými mloky. Stavte silo u uhlí, harvestr vydělá víc než továrna.",
     intro: "Van Toch vyložil první bednu perel. Stavějte kasárny, dokud je klid.", war: "Divocí mloci lezou na břeh!",
     headline: "Perly zaplavují trh", outro: "Továrník Bondy si mne ruce. Pan Povondra je pyšný, že kapitána tenkrát pustil dovnitř." },
-  { ...FREE, title: "Salamander Syndicate", land: "Francie", map: "francie", goal: "money", target: 3200, peace: 50, period: 32, scale: .6, money: 300, rate: 12, armsRate: .4,
+  { ...FREE, title: "Salamander Syndicate", land: "Francie", map: "francie", goal: "money", target: 4000, peace: 50, period: 32, scale: .6, money: 300, rate: 12, armsRate: .4,
     giants: false, specials: false, factories: 4, build: BUILDABLE, units: ["vojak", "clun", "plamen", "harvestr"], bombs: false, trade: "Mločí práce",
     story: "Mlok už není kuriozita, ale pracovní síla a na francouzském pobřeží staví hráze a přístavy. Syndikát ho prodává po celém světě a s ním i nářadí a třaskaviny. Akcionáři chtějí výnosy.",
-    task: "Vydělejte <b>3200</b> peněz. Máte nově loděnici a čluny. Nejvýš 4 továrny a 3 harvestry.",
+    task: "Vydělejte <b>4000</b> peněz. Máte nově loděnici a čluny. Nejvýš 4 továrny a 3 harvestry.",
     intro: "Valná hromada Syndikátu schválila nové dodávky mlokům.", war: "Vzpoura! Část mloků odmítá pracovat a útočí.",
     headline: "Rekordní dividenda Syndikátu", outro: "Mloků je už víc než lidí. V rozhlase se poprvé ozval skřehotavý hlas, který se představil jako Chief Salamander." },
   { ...FREE, title: "Zemětřesení v Louisianě", land: "USA", map: "louisiana", goal: "survive", townIncome: 3,
@@ -239,7 +350,7 @@ const MISSIONS = [
     task: "Vydržte <b>7 vln</b>. Ubraňte Londýn a aspoň jeden z přístavů <b>Dover, Liverpool, Edinburgh</b>. Každý stojící přístav vám posílá 2 peníze za sekundu.",
     intro: "Admiralita vyhlásila pohotovost. Do první vlny zbývá minuta.",
     headline: "Londýn se ubránil", outro: "Ve Vaduzu se svolává konference. Zatímco diplomaté jednají, z Labe a Vltavy hlásí podivné hlavy nad hladinou." },
-  { ...FREE, title: "Chief Salamander u Prahy", land: "Česko", map: "cesko", goal: "chief", peace: 45, scale: .8, money: 650, nests: [[2, 2]], nestHp: 10000, nestDmg: 10, chief: true,
+  { ...FREE, title: "Chief Salamander u Prahy", land: "Česko", map: "cesko", goal: "chief", peace: 45, scale: .7, money: 800, nests: [[2, 2]], nestHp: 8000, nestDmg: 10, chief: true,
     story: "Mloci dorazili až do Čech. Průzkum našel hnízdo, odkud Chief Salamander řídí válku. Sám je hlídá, obrovský a zkušený. Až hnízdo zeslábne, vyrazí na Prahu.",
     task: "Zničte <b>hnízdo</b> v rohu mapy a zabijte <b>Chief Salamandra</b>.",
     intro: "Admiralita vypravuje flotilu. Postavte loděnici.", war: "Chief Salamander vyslal první stráže.",
@@ -294,12 +405,13 @@ const around = i => {
   return [[x-1,y],[x+1,y],[x,y-1],[x,y+1]].filter(p => inside(p[0], p[1])).map(p => idx(p[0], p[1]));
 };
 const isCoast = (s, i) => s.tiles[i].land && around(i).some(n => !s.tiles[n].land);
+// pro lodě voda (i pod mostem), pro pozemní jednotky souš mimo hory a mosty
+const passable = (t, water) => !!t && (water ? !t.land : (t.land && !t.rock) || !!t.bridge);
 
 function newGame(rng = Math.random, cfg = FREE) {
   const tiles = [];
-  const map = MAPS[cfg.map], shape = layout(map);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
-    tiles.push({ land: shape.contains(x + .5, y + .5), hp: 40, dam: false, b: null, ore: 0 });
+  const world = makeWorld(cfg.map), { shape, map } = world;
+  tiles.push(...world.tiles);
   const s = {
     cfg, rng, tiles, t: 0, money: cfg.money, trade: false, arms: cfg.arms || 0, wave: cfg.peace, waves: 0,
     newts: [], units: [], shots: [], towns: [], convoys: [], saved: 0, sunk: 0, nextShip: cfg.peace + 15, rally: {}, guard: false, bombs: [], bombReady: 0, blasts: 0, over: null, log: [], nextId: 1,
@@ -308,6 +420,8 @@ function newGame(rng = Math.random, cfg = FREE) {
   const wide = landBlock(s, ...shape.capital, 3), home = wide || landBlock(s, ...shape.capital, 1);
   s.praha = { x: home[0] + (wide ? 1 : 0), y: home[1] + (wide ? 1 : 0) };
   s.city = map.city;
+  s.neighbours = world.near;
+  s.nearTotal = tiles.filter(t => t.near >= 0 && t.land).length;
   // ložiska: čtverce pevniny co nejblíž zadanému posunu od města
   const taken = [];
   for (const [dx, dy, ore] of DEPOSITS) {
@@ -318,7 +432,7 @@ function newGame(rng = Math.random, cfg = FREE) {
     for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) s.tiles[idx(spot[0] + a, spot[1] + b)].ore = ore;
   }
   for (const [type, name, lon, lat] of cfg.towns || []) { // další města a přístavy na pobřeží
-    const free = (i, j) => { const t = s.tiles[idx(i, j)]; return !t.b && !t.ore && isCoast(s, idx(i, j)) && Math.hypot(i + .5 - s.praha.x, j + .5 - s.praha.y) > 4; };
+    const free = (i, j) => { const t = s.tiles[idx(i, j)]; return !t.b && !t.ore && !t.rock && t.near < 0 && isCoast(s, idx(i, j)) && Math.hypot(i + .5 - s.praha.x, j + .5 - s.praha.y) > 4; };
     const spot = landBlock(s, ...shape.place([lon, lat]), 1, free);
     if (!spot) continue;
     const i = idx(...spot);
@@ -337,7 +451,7 @@ function say(s, text) { s.log.push(text); }
 
 function place(s, type, x, y) {
   const d = BUILD[type], t = tileAt(s, x, y), i = idx(Math.floor(x), Math.floor(y));
-  if (s.over || !d || !t || !t.land || s.money < d.cost || !s.cfg.build.includes(type)) return false;
+  if (s.over || !d || !t || !t.land || t.rock || t.near >= 0 || s.money < d.cost || !s.cfg.build.includes(type)) return false;
   if (type === "tovarna" && buildings(s, "tovarna").length >= (s.cfg.factories ?? Infinity)) return false;
   if (d.coast && !isCoast(s, i)) return false;
   if (type === "hraz") {
@@ -368,7 +482,7 @@ function freeSpot(s, kind, from, taken) {
     for (let k = 0; k < n; k++) {
       const a = k / n * 2 * Math.PI, x = from.x + Math.cos(a) * ring * step, y = from.y + Math.sin(a) * ring * step;
       const t = tileAt(s, x, y);
-      if (!t || (!flies(kind) && (t.land === water || t.b))) continue;
+      if (!t || (!flies(kind) && (!passable(t, water) || t.b))) continue;
       // vzducholodě a pozemní jednotky si nepřekážejí
       if (taken.every(o => flies(o.kind) !== flies(kind) || Math.hypot(o.x - x, o.y - y) >= SPACE[kind] + SPACE[o.kind])) return { x, y, kind };
     }
@@ -436,7 +550,7 @@ function harvest(s, u, dt) {
 function setRally(s, x, y) {
   const t = tileAt(s, x, y);
   if (!t) return false;
-  s.rally[t.land ? "land" : "water"] = { x, y };
+  s.rally[t.land || t.bridge ? "land" : "water"] = { x, y };
   return true;
 }
 
@@ -473,7 +587,7 @@ function walkTo(s, u, spot) {
 
 // Nejkratší cesta po souši (vojáci) nebo po vodě (čluny).
 function findPath(s, from, to, water) {
-  const ok = i => s.tiles[i].land !== water;
+  const ok = i => passable(s.tiles[i], water);
   const start = idx(Math.floor(from.x), Math.floor(from.y));
   const goal = idx(Math.floor(to.x), Math.floor(to.y));
   const prev = new Map([[start, -1]]), queue = [start];
@@ -520,8 +634,8 @@ function dropBomb(s, x, y) {
 function sink(s, i) {
   const t = s.tiles[i];
   if (t.b && t.b.type === "praha") { s.over = { won: false }; return; }
-  if (t.b) say(s, `${BUILD[t.b.type].name} zmizela pod hladinou.`.replace("Dělo zmizela", "Dělo zmizelo").replace("Kasárny zmizela", "Kasárny zmizely"));
-  t.land = false; t.b = null; t.dam = false;
+  if (t.b) say(s, t.b.town ? `${t.b.name} zmizel pod hladinou.` : `${BUILD[t.b.type].name} zmizela pod hladinou.`.replace("Dělo zmizela", "Dělo zmizelo").replace("Kasárny zmizela", "Kasárny zmizely"));
+  t.land = false; t.b = null; t.dam = false; t.rock = false;
 }
 
 // výzbroj mloky posiluje jen do určité míry, aby šla i hrabivá kampaň dohrát
@@ -558,7 +672,7 @@ function spawnWave(s) {
   const alive = s.nests.filter(n => n.hp > 0);
   if (!alive.length) return;
   s.waves++;
-  const size = Math.round((3 + s.waves * 1.4 + menace(s) / 25) * s.cfg.scale);
+  const size = Math.round((3.5 + s.waves * 1.6 + menace(s) / 22) * s.cfg.scale);
   const hp = (30 + s.waves * 3 + menace(s) / 6) * (s.cfg.hpScale ?? 1);
   // jedna vlna vychází z jednoho až dvou hnízd
   const from = [alive[Math.floor(s.rng() * alive.length)], alive[Math.floor(s.rng() * alive.length)]];
@@ -567,7 +681,7 @@ function spawnWave(s) {
     const n = from[k % 2], giant = k >= size, life = giant ? hp * 4 : hp;
     const x = n.x + s.rng() * 2 - 1, y = n.y + s.rng() * 2 - 1;
     // část mloků jde místo hlavního města na nejbližší další město
-    const towns = standing(s), town = !giant && towns.length && s.rng() < .45 ? towns.reduce((a, b) => dist(centre(a.i), n) < dist(centre(b.i), n) ? a : b).i : null;
+    const towns = standing(s), town = !giant && towns.length && s.waves > 1 && s.rng() < .3 ? towns.reduce((a, b) => dist(centre(a.i), n) < dist(centre(b.i), n) ? a : b).i : null;
     s.newts.push({ x, y, hp: life, max: life, town,
       giant, warrior: !giant && s.waves > 2 && s.rng() < .3, cool: 0 });
   }
@@ -615,6 +729,54 @@ function raze(s, t) {
   else { say(s, t.b.town ? `Padlo! Mloci zničili ${t.b.name}.` : "Mloci zničili budovu."); t.b = null; }
 }
 
+// sousední země mloci postupně ukrajují od moře
+const nearLeft = s => s.nearTotal ? s.tiles.reduce((a, t) => a + (t.near >= 0 && t.land ? 1 : 0), 0) / s.nearTotal : 0;
+function erode(s, dt) {
+  if (!s.nearTotal || s.t < s.cfg.peace) return;
+  s.nextBite = (s.nextBite ?? 0) - dt;
+  if (s.nextBite > 0) return;
+  s.nextBite = Math.max(.5, 1.8 - s.waves * .12);
+  const coast = [];
+  s.tiles.forEach((t, i) => { if (t.near >= 0 && t.land && isCoast(s, i)) coast.push(i); });
+  if (!coast.length) return;
+  const i = coast[Math.floor(s.rng() * coast.length)];
+  s.bites = (s.bites || 0) + 1;
+  if (s.bites % 40 === 1) say(s, `Mloci ukrajují zemi: ${s.neighbours[s.tiles[i].near]} přichází o pobřeží.`);
+  sink(s, i);
+}
+
+// krok mloka; hory obchází
+function creep(s, m, aim, speed) {
+  const base = Math.atan2(aim.y - m.y, aim.x - m.x), l = Math.min(speed, dist(m, aim));
+  for (const turn_ of [0, .8, -.8, 1.6, -1.6, 2.4]) {
+    const nx = m.x + Math.cos(base + turn_ * (m.side || 1)) * l, ny = m.y + Math.sin(base + turn_ * (m.side || 1)) * l;
+    const probe = tileAt(s, m.x + Math.cos(base + turn_ * (m.side || 1)) * .6, m.y + Math.sin(base + turn_ * (m.side || 1)) * .6);
+    if (probe?.rock) continue;
+    if (turn_) m.side ||= s.rng() < .5 ? -1 : 1;
+    return { x: nx, y: ny };
+  }
+  return { x: m.x, y: m.y };
+}
+
+const tradeRate = s => s.cfg.rate * 2;
+
+// divocí mloci vylézají kdekoli z moře a řek, ne jen z hnízd; dokud se obchoduje, drží se zpátky
+function wildNewts(s, dt) {
+  if (s.t < s.cfg.peace || s.trade || !s.nests.some(n => n.hp > 0)) return;
+  s.nextWild = (s.nextWild ?? 4) - dt;
+  if (s.nextWild > 0) return;
+  s.nextWild = (20 + s.rng() * 14) / Math.max(.6, s.cfg.scale);
+  const shores = [];
+  s.tiles.forEach((t, i) => {
+    if (t.near < 0 && t.land && !t.b && isCoast(s, i) && dist(centre(i), s.praha) > 9) shores.push(i);
+  });
+  if (!shores.length) return;
+  const at = shores[Math.floor(s.rng() * shores.length)], water = centre(around(at).find(n => !s.tiles[n].land));
+  const count = 1 + Math.floor(s.rng() * Math.min(4, 1 + s.waves / 2)), hp = Math.round((24 + s.waves * 2 + menace(s) / 8) * (s.cfg.hpScale ?? 1));
+  for (let k = 0; k < count; k++) s.newts.push({ x: water.x + s.rng() * .8 - .4, y: water.y + s.rng() * .8 - .4, hp, max: hp, warrior: true, wild: true, cool: 0 });
+  if (!s.wildWarned) { s.wildWarned = true; say(s, "Divocí mloci vylézají i mimo hnízda. Hlídejte pobřeží a řeky!"); }
+}
+
 function step(s, dt) {
   if (s.over) return;
   s.t += dt;
@@ -622,15 +784,19 @@ function step(s, dt) {
   const short = power(s).short; // bez proudu: továrny napůl, děla pomalu
   if (short && !s.short) say(s, "Nedostatek proudu! Děla pálí pomalu a továrny jedou napůl. Postavte elektrárnu.");
   s.short = short;
-  let income = 3 + buildings(s, "tovarna").length * (short ? 1 : 2) + standing(s).length * (s.cfg.townIncome || 0);
-  if (s.trade) { income += s.cfg.rate; s.arms += s.cfg.armsRate * dt; }
+  s.left = s.left === undefined || (s.frame = (s.frame || 0) + 1) % 20 === 0 ? nearLeft(s) : s.left;
+  s.aid = Math.round(2 * s.left); // pomoc od sousedů, dokud je z čeho
+  let income = 2 + s.aid + buildings(s, "tovarna").length * (short ? 1 : 2) + standing(s).length * (s.cfg.townIncome || 0);
+  if (s.trade) { income += tradeRate(s); s.arms += s.cfg.armsRate * dt; }
   s.money += income * dt;
 
   const last = s.cfg.waves && s.waves >= s.cfg.waves;
-  if (!last) s.wave -= dt;
+  if (!last) s.wave -= dt * (s.trade ? .5 : 1); // s obchodním partnerem se tolik nebojuje
+  wildNewts(s, dt);
   if (!last && s.wave <= 0) { spawnWave(s); s.wave = Math.max(20, s.cfg.period - s.waves); }
 
   if (s.cfg.ships) moveShips(s, dt);
+  erode(s, dt);
 
   // vojáci a čluny
   for (const u of s.units) {
@@ -639,14 +805,14 @@ function step(s, dt) {
     const d = UNIT[u.kind];
     const next = u.path[0];
     if (next) {
-      if (!d.air && tileAt(s, next.x, next.y).land === d.water) u.path = [];
+      if (!d.air && !passable(tileAt(s, next.x, next.y), d.water)) u.path = [];
       else {
         const l = dist(u, next), m = d.speed * dt;
         if (l <= m) { u.x = next.x; u.y = next.y; u.path.shift(); }
         else { u.x += (next.x - u.x) / l * m; u.y += (next.y - u.y) / l * m; }
       }
     }
-    if (!d.water && !d.air && !tileAt(s, u.x, u.y).land) u.hp -= 40 * dt; // topí se
+    if (!d.water && !d.air && !tileAt(s, u.x, u.y).land && !tileAt(s, u.x, u.y).bridge) u.hp -= 40 * dt; // topí se
     u.cool -= dt;
     if (d.dmg && u.cool <= 0) {
       let target = nearest(s.newts, u, d.range);
@@ -661,7 +827,7 @@ function step(s, dt) {
 
   // děla a Praha
   for (const { t, i } of buildings(s)) {
-    const d = t.b.type === "praha" ? { range: 3.5, dmg: 12 } : BUILD[t.b.type]; // města sama nestřílejí
+    const d = t.b.type === "praha" ? { range: 3.5, dmg: 12 } : BUILD[t.b.type].town ? { range: 2.6, dmg: 5 } : BUILD[t.b.type]; // města se brání jen slabě
     if (!d.range) continue;
     t.b.cool -= dt;
     if (t.b.cool > 0) continue;
@@ -688,6 +854,7 @@ function step(s, dt) {
   }
   s.bombs = s.bombs.filter(b => b.ttl > 0);
 
+  const built = buildings(s); // jeden seznam na celý krok
   // mloci: válečníci lezou po souši, ostatní si prokopávají kanál ku Praze
   const goal = { x: s.praha.x + .5, y: s.praha.y + .5 };
   for (const m of s.newts) {
@@ -697,7 +864,7 @@ function step(s, dt) {
     if (unit) { unit.hp -= (8 + menace(s) / 40) * power * dt; continue; }
     if (m.kind) { // sapér a mločí dělo jdou po nejbližší budově
       let aim = goal, at = null, bd = 1e9;
-      for (const { t, i } of buildings(s)) { const c = centre(i), d = dist(c, m); if (d < bd) { bd = d; aim = c; at = t; } }
+      for (const { t, i } of built) { if (!t.b) continue; const c = centre(i), d = dist(c, m); if (d < bd) { bd = d; aim = c; at = t; } }
       const here = tileAt(s, m.x, m.y), l = dist(m, aim) || 1;
       if (m.kind === "delo" && at && l <= 5.5) { // zastaví a pálí z dálky
         if (m.cool <= 0) {
@@ -713,7 +880,7 @@ function step(s, dt) {
         m.hp = 0; s.blasts++; continue;
       }
       const speed = (here && here.land ? (m.kind === "saper" ? .85 : .45) : 1) * dt;
-      m.x += (aim.x - m.x) / l * Math.min(speed, l); m.y += (aim.y - m.y) / l * Math.min(speed, l);
+      Object.assign(m, creep(s, m, aim, speed));
       continue;
     }
     // velitel hlídá hnízdo, dokud není napůl zničené
@@ -727,12 +894,12 @@ function step(s, dt) {
     }
     if (m.warrior) {
       let bd = 1e9;
-      for (const { i } of buildings(s)) { const c = centre(i), d = dist(c, m); if (d < bd) { bd = d; aim = c; } }
+      for (const { t, i } of built) { if (!t.b) continue; const c = centre(i), d = dist(c, m); if (d < bd) { bd = d; aim = c; } }
     }
     const l = dist(m, aim) || 1;
     const here = tileAt(s, m.x, m.y);
     const speed = (here && here.land ? .55 : 1.1) * (m.giant ? .7 : 1) * dt;
-    const nx = m.x + (aim.x - m.x) / l * Math.min(speed, l), ny = m.y + (aim.y - m.y) / l * Math.min(speed, l);
+    const { x: nx, y: ny } = creep(s, m, aim, speed);
     const t = tileAt(s, nx, ny), here_b = here && here.b;
     const dmg = (6 + menace(s) / 30) * power * dt;
     if (here_b) {
@@ -790,8 +957,8 @@ function lights(target) {
 }
 const sun = lights(scene);
 sun.castShadow = true;
-sun.shadow.mapSize.set(3072, 3072);
-Object.assign(sun.shadow.camera, { left: -31, right: 31, top: 31, bottom: -31, near: 1, far: 100 });
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 130 });
 sun.shadow.bias = -.0006;
 
 // ----- pomocníci na modely -----
@@ -1050,11 +1217,144 @@ function makeGunNewt() {
 const sapperModel = () => instance("saper", makeSapper);
 const gunNewtModel = () => instance("mlokdelo", makeGunNewt);
 
-function buildingModel(type) {
+// ----- vlastní model pro každé město -----
+const PALETTE_ROOF = ["#a9432c", "#8e3a28", "#38434d", "#56636e"];
+const gableRoof = (g, color, x, y, z, w, h, d) => { part(g, "pyr", color, x, y + h / 2, z, w * 1.1, h, d * 1.1); };
+function dwelling(g, x, z, wall, w, h, d, roof, y = .035) {
+  box(g, wall, x, y, z, w, h, d);
+  if (roof) gableRoof(g, roof, x, y + h, z, w, .1, d);
+  windowRow(g, x, y + .03, z, w, d, 2, 0, .05);
+}
+function palm(g, x, z, h = .42) {
+  strut(g, "#7a5a32", [x, .03, z], [x + .04, h, z], .032, "cyl");
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI / 3;
+    strut(g, k % 2 ? "#3f8a3a" : "#2f7030", [x + .04, h, z], [x + .04 + Math.cos(a) * .17, h - .05, z + Math.sin(a) * .17], .03);
+  }
+}
+const CITIES = {
+  "Osada"(g) { // chýše na kůlech, obchodní stanice a palmy
+    for (const [x, z] of [[-.25, -.2], [.24, .2], [-.22, .26]]) {
+      for (const [a, b] of [[-.09, -.07], [.09, -.07], [-.09, .07], [.09, .07]]) part(g, "cyl", "#6a4a28", x + a, .08, z + b, .025, .12, .025);
+      box(g, "#b08a54", x, .13, z, .26, .14, .2); part(g, "pyr", "#c9a85a", x, .36, z, .36, .18, .3);
+    }
+    dwelling(g, .2, -.22, "#efe6d2", .34, .18, .22, "#a9432c");
+    flagPole(g, "#c0392b", .42, .035, -.05, .55);
+    palm(g, -.02, .02, .55); palm(g, .4, .4); palm(g, -.42, .02, .36);
+    for (const [x, z] of [[0, .36], [.08, .42]]) crate(g, x, z, .08);
+  },
+  "Paříž"(g) { // Eiffelova věž, Vítězný oblouk, domy s mansardami
+    const iron = "#5b4a3a";
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      strut(g, iron, [-.12 + a * .2, .035, -.1 + b * .2], [-.12 + a * .09, .4, -.1 + b * .09], .045);
+      strut(g, iron, [-.12 + a * .09, .4, -.1 + b * .09], [-.12 + a * .035, .78, -.1 + b * .035], .03);
+    }
+    box(g, iron, -.12, .28, -.1, .3, .035, .3); box(g, iron, -.12, .52, -.1, .19, .03, .19);
+    strut(g, iron, [-.12, .76, -.1], [-.12, 1.18, -.1], .04); box(g, "#d8cdb2", -.12, .78, -.1, .09, .05, .09); part(g, "ball", "#ffd94a", -.12, 1.2, -.1, .04, .04, .04, LIT);
+    box(g, "#d8cdb2", .26, .035, .24, .07, .24, .14); box(g, "#d8cdb2", .42, .035, .24, .07, .24, .14); box(g, "#e6dcc3", .34, .275, .24, .24, .09, .16);
+    for (const [x, z, w] of [[.32, -.3, .26], [.34, -.04, .2], [-.3, .34, .3], [.02, .36, .2]]) {
+      box(g, "#e3d6b8", x, .035, z, w, .17, .16); box(g, "#56636e", x, .205, z, w * .92, .06, .14); windowRow(g, x, .07, z, w, .16, 3, 0, .05);
+    }
+  },
+  "New Orleans"(g) { // katedrála se třemi věžemi, barevné domy s balkony, kolesový parník
+    box(g, "#f0ead8", 0, .035, -.26, .46, .24, .2);
+    for (const [x, h] of [[-.18, .16], [0, .28], [.18, .16]]) { box(g, "#f0ead8", x, .275, -.2, .09, h * .5, .09); part(g, "cone", "#38434d", x, .275 + h * .5 + h / 2, -.2, .11, h, .11); }
+    for (const [x, wall] of [[-.34, "#d9707a"], [-.12, "#e8c35a"], [.1, "#6fb0a0"], [.32, "#b98ac9"]]) {
+      box(g, wall, x, .035, .14, .2, .24, .18); box(g, "#7a3a2a", x, .275, .14, .22, .025, .2);
+      box(g, "#23262a", x, .145, .25, .2, .012, .05); for (const d of [-.08, 0, .08]) box(g, "#23262a", x + d, .157, .27, .01, .05, .01);
+      windowRow(g, x, .06, .14, .2, .18, 2, 0, .05); windowRow(g, x, .185, .14, .2, .18, 2, 0, .05);
+    }
+    box(g, "#efe9da", .02, .035, .4, .42, .07, .14); box(g, "#efe9da", -.02, .105, .4, .28, .06, .11);
+    for (const x of [-.04, .06]) part(g, "cyl", "#23262a", x, .24, .4, .035, .16, .035);
+    part(g, "cyl", "#b5372b", .25, .09, .4, .14, .16, .14).rotation.x = Math.PI / 2;
+  },
+  "Nanking"(g) { // pagoda a městská brána
+    let w = .34, y = .035;
+    for (let k = 0; k < 5; k++) {
+      box(g, "#b5372b", -.2, y, -.18, w * .66, .1, w * .66);
+      part(g, "pyr", k % 2 ? "#2f6a4a" : "#3a7d58", -.2, y + .135, -.18, w * 1.25, .075, w * 1.25);
+      y += .14; w *= .87;
+    }
+    strut(g, "#c9a43a", [-.2, y, -.18], [-.2, y + .16, -.18], .02, "cyl"); part(g, "ball", "#ffd94a", -.2, y + .17, -.18, .045, .045, .045, LIT);
+    box(g, "#9b8d78", .2, .035, .28, .52, .17, .14); box(g, "#2b2118", .2, .035, .352, .11, .11, .012);
+    box(g, "#b5372b", .2, .205, .28, .3, .09, .11); part(g, "pyr", "#2f6a4a", .2, .345, .28, .46, .1, .24);
+    for (let x = -.04; x <= .45; x += .08) box(g, "#9b8d78", x, .205, .345, .04, .03, .02);
+    for (const [x, z] of [[.3, -.24], [.34, .02], [-.3, .24]]) { box(g, "#e6dcc3", x, .035, z, .2, .12, .16); part(g, "pyr", "#38434d", x, .2, z, .28, .09, .24); }
+  },
+  "Dakar"(g) { // bílé domy s plochou střechou, minaret, maják a palmy
+    for (const [x, z, w, h] of [[-.28, -.24, .26, .18], [0, -.3, .2, .26], [-.3, .08, .2, .13], [.28, .22, .3, .2], [-.04, .3, .24, .14]]) {
+      box(g, "#f2ead6", x, .035, z, w, h, .2); box(g, "#c9a46a", x, .035 + h, z, w + .02, .025, .22); windowRow(g, x, .06, z, w, .2, 3, 0, .045);
+    }
+    part(g, "cyl", "#f2ead6", .06, .3, .02, .1, .54, .1); part(g, "cyl", "#c9a46a", .06, .58, .02, .16, .04, .16); part(g, "ball", "#3a8a7a", .06, .66, .02, .11, .14, .11);
+    [.14, .12, .1].forEach((w, k) => part(g, "cyl", k % 2 ? "#b5372b" : "#efe9da", .34, .1 + k * .13, -.24, w, .13, w)); part(g, "cyl", "#ffd94a", .34, .5, -.24, .08, .06, .08, LIT);
+    palm(g, .32, -.02, .4); palm(g, -.42, .34, .34);
+  },
+  "Londýn"(g) { // Big Ben, Tower Bridge a řadové domy
+    const sand = "#c9b07a", slate = "#38434d";
+    box(g, sand, -.24, .035, -.22, .15, .72, .15); box(g, "#e3d2a0", -.24, .75, -.22, .18, .16, .18);
+    part(g, "cyl", "#f7f4e8", -.24, .83, -.13, .11, .012, .11).rotation.x = Math.PI / 2; part(g, "pyr", slate, -.24, 1.05, -.22, .2, .28, .2);
+    box(g, sand, .04, .035, -.24, .4, .2, .16); for (let x = -.12; x < .22; x += .08) part(g, "pyr", slate, x, .29, -.24, .06, .11, .06);
+    box(g, "#2f6f86", 0, .035, .24, .96, .008, .24);
+    for (const x of [-.2, .2]) { box(g, "#d8cdb2", x, .035, .24, .11, .42, .14); part(g, "pyr", "#4a6a8a", x, .54, .24, .14, .16, .17); }
+    box(g, "#7a8a9a", 0, .15, .24, .96, .03, .09); box(g, "#4a6a8a", 0, .36, .24, .3, .025, .04);
+    for (const [x, z] of [[.32, -.1], [.3, .04]]) dwelling(g, x, z, "#a9533a", .24, .16, .11, slate);
+    dwelling(g, -.32, .02, "#a9533a", .22, .18, .13, slate);
+  },
+  "Lake Charles"(g) { // pila a dřevěný kostelík
+    dwelling(g, -.2, -.2, "#8a6436", .42, .17, .24, "#5f4324");
+    part(g, "cyl", "#4a4d52", -.36, .36, -.24, .07, .42, .07); group(g, "puff", -.36, .6, -.24);
+    for (let k = 0; k < 5; k++) part(g, "cyl", k % 2 ? "#a5763e" : "#8a6436", .24, .07 + (k > 2 ? .07 : 0), -.3 + (k % 3) * .085, .075, .34, .075).rotation.z = Math.PI / 2;
+    dwelling(g, .2, .18, "#f4f1e8", .22, .2, .26, "#38434d");
+    box(g, "#f4f1e8", .2, .035, .34, .1, .34, .1); part(g, "cone", "#38434d", .2, .47, .34, .14, .22, .14);
+    palm(g, -.34, .24, .36);
+  },
+  "Morgan City"(g) { // ropné věže a krevetářská loď
+    for (const [x, z, h] of [[-.24, -.2, .66], [.22, -.26, .5]]) {
+      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) strut(g, "#2f3236", [x + a * .12, .035, z + b * .12], [x, h, z], .022);
+      for (const k of [.35, .65]) box(g, "#4a4d52", x, h * k, z, .2 * (1 - k) + .03, .015, .2 * (1 - k) + .03);
+      box(g, "#c9a43a", x, h, z, .06, .05, .06);
+    }
+    part(g, "cyl", "#b8b2a2", .3, .12, .06, .22, .17, .22);
+    box(g, "#2f6f86", 0, .035, .3, .96, .008, .28);
+    box(g, "#b5372b", -.1, .045, .3, .38, .08, .14); box(g, "#efe9da", -.2, .125, .3, .12, .09, .1);
+    strut(g, "#cfcfcf", [0, .12, .3], [0, .42, .3], .012, "cyl"); for (const d of [-.16, .16]) strut(g, "#8a6436", [0, .36, .3], [d, .16, .42], .01);
+  },
+  "Dover"(g) { // bílé útesy s hradní věží
+    box(g, "#f4f1e8", -.08, .035, -.14, .76, .22, .56); box(g, "#e4e0d2", .22, .035, .12, .24, .15, .2); box(g, "#6f8a48", -.08, .255, -.14, .72, .02, .52);
+    box(g, "#9b9280", -.16, .27, -.18, .3, .26, .28);
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { part(g, "cyl", "#b3a88f", -.16 + a * .16, .44, -.18 + b * .15, .1, .36, .1); part(g, "cone", "#38434d", -.16 + a * .16, .67, -.18 + b * .15, .13, .1, .13); }
+    windowRow(g, -.16, .34, -.18, .3, .28, 3, 0, .07);
+    flagPole(g, "#c0392b", -.16, .53, -.18, .3);
+    for (const x of [-.34, -.1, .14]) box(g, "#75542c", x, .035, .34, .1, .03, .26);
+    part(g, "cyl", "#efe9da", .34, .2, .34, .09, .34, .09); part(g, "cyl", "#ffd94a", .34, .4, .34, .07, .05, .07, LIT);
+  },
+  "Liverpool"(g) { // cihlové sklady, jeřáby a budova s ptákem
+    for (const [x, z] of [[-.28, -.26], [-.28, .02]]) { box(g, "#9c4a32", x, .035, z, .36, .24, .2); box(g, "#38434d", x, .275, z, .38, .03, .22); windowRow(g, x, .07, z, .36, .2, 4, 0, .05); windowRow(g, x, .17, z, .36, .2, 4, 0, .05); }
+    box(g, "#d8cdb2", .2, .035, -.2, .3, .34, .24); for (const x of [.1, .3]) { box(g, "#d8cdb2", x, .375, -.2, .08, .16, .08); part(g, "ball", "#3a8a7a", x, .56, -.2, .07, .07, .07); part(g, "cone", "#5fa38a", x, .62, -.2, .04, .09, .04); }
+    windowRow(g, .2, .1, -.2, .3, .24, 4, 0, .06);
+    for (const x of [.02, .34]) { strut(g, "#b5372b", [x, .035, .24], [x, .46, .24], .04); strut(g, "#b5372b", [x, .45, .24], [x - .1, .5, .46], .03); strut(g, "#23262a", [x - .1, .5, .46], [x - .1, .2, .46], .006); }
+    for (const [x, z] of [[-.3, .32], [-.16, .36], [.18, .34]]) crate(g, x, z, .09);
+  },
+  "Edinburgh"(g) { // hrad na skále
+    for (const [x, z, w, h] of [[-.08, -.08, .7, .2], [-.18, -.14, .48, .34], [.2, .1, .26, .13]]) { const m = part(g, "pyr", "#6b665d", x, .035 + h / 2, z, w * 1.3, h, w * 1.3); m.rotation.y = x * 4; box(g, "#7d766a", x, .035, z, w * .62, h * .7, w * .62); }
+    box(g, "#8f8676", -.18, .27, -.14, .36, .2, .26); box(g, "#8f8676", -.3, .27, -.14, .13, .38, .13); part(g, "pyr", "#38434d", -.3, .73, -.14, .17, .16, .17);
+    for (let x = -.34; x <= 0; x += .07) box(g, "#a39a88", x, .47, -.02, .035, .035, .025);
+    windowRow(g, -.18, .32, -.14, .36, .26, 4, 0, .07); flagPole(g, "#2f6fb0", -.04, .47, -.18, .3);
+    for (const [x, z] of [[.3, -.3], [.34, .3], [.06, .36], [-.3, .32]]) dwelling(g, x, z, "#b0a48a", .18, .13, .14, "#38434d");
+  },
+};
+function makeCity(name) {
+  const g = new THREE.Group();
+  box(g, "#8a8272", 0, 0, 0, .98, .035, .98);
+  CITIES[name](g);
+  return g;
+}
+
+function buildingModel(type, name) {
   const g = new THREE.Group();
   const add = (o, x = 0, y = 0, z = 0) => { o.position.set(x, y, z); g.add(o); return o; };
   if (type !== "hraz") add(compact((() => { const b = new THREE.Group(); box(b, "#77705f", 0, 0, 0, .98, .035, .98); return b; })()));
-  if (type === "praha") add(S && S.city !== "Praha" ? prop("castle", 1.25) : compact(makePraha()));
+  if (type === "praha") add(compact(S && CITIES[S.city] ? makeCity(S.city) : makePraha()));
   else if (type === "tovarna") add(prop("factory", 1.15), 0, .03);
   else if (type === "kasarna") {
     add(prop("barracks", 1.1), 0, .03, -.06);
@@ -1063,8 +1363,8 @@ function buildingModel(type) {
     for (const [x, z] of [[-.4, .36], [-.3, .42]]) crate(extra, x, z, .09);
     add(compact(extra));
   } else if (type === "lodenice") add(prop("shipyard", 1.25), 0, .02);
-  else if (type === "mesto") add(compact(makeTown()));
-  else if (type === "pristav") add(compact(makePort()));
+  else if (type === "mesto") add(compact(CITIES[name] ? makeCity(name) : makeTown()));
+  else if (type === "pristav") add(compact(CITIES[name] ? makeCity(name) : makePort()));
   else if (type === "elektrarna") {
     add(compact(makePowerPlant()));
     group(g, "smoke", -.33, .9, -.24);
@@ -1631,10 +1931,8 @@ groundMat.side = THREE.DoubleSide;
 ground.receiveShadow = true; ground.castShadow = false;
 scene.add(ground);
 
-const decorGroup = new THREE.Group(), roadGroup = new THREE.Group(), propGroup = new THREE.Group();
 const oreGroup = new THREE.Group();
 let oreSig = "";
-scene.add(decorGroup, roadGroup, propGroup);
 
 const coastSand = (x, y) => inside(x, y) && isCoast(S, idx(x, y));
 function cornerColor(cx, cy) { // barva rohu = směs okolních polí (plynulé přechody)
@@ -1657,7 +1955,10 @@ function corner(x, y) {
   const dy = inside(x, y) && S.tiles[idx(x, y)].land || inside(x - 1, y) && S.tiles[idx(x - 1, y)].land ? 1 : -1;
   return [x + (noise(n) - .5) * .42 + dx * pull, y + (noise(n + .5) - .5) * .42 + dy * pull];
 }
-function buildGround() {
+const CHUNK = 8, CHUNKS = Math.ceil(W / CHUNK);
+const chunkTiles = k => { const out = [], cx = k % CHUNKS * CHUNK, cy = Math.floor(k / CHUNKS) * CHUNK; for (let y = cy; y < Math.min(H, cy + CHUNK); y++) for (let x = cx; x < Math.min(W, cx + CHUNK); x++) out.push([x, y]); return out; };
+const groundChunks = [], FAR = new THREE.Color("#a39a62"), STONE = new THREE.Color("#8b8578"), BORDER = new THREE.Color("#c0392b");
+function buildGround(k) {
   const pos = [], col = [], uv = [], nor = [];
   const push = (p, c, n, u, v) => { pos.push(...p); col.push(c.r, c.g, c.b); nor.push(...n); uv.push(u, v); };
   const quad = (pts, cols, n, uvs) => { for (const k of [0, 1, 2, 0, 2, 3]) push(pts[k], cols[k], n, ...uvs[k]); };
@@ -1665,24 +1966,30 @@ function buildGround() {
     const s = Math.min(1, cornerColor(x, y) * 1.5);
     return GRASS.clone().lerp(GRASS2, noise(Math.floor(x / 2) * 13 + Math.floor(y / 2) * 37)).lerp(SAND, s);
   };
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (const [x, y] of chunkTiles(k)) {
     const t = S.tiles[idx(x, y)];
     if (!t.land) continue;
-    const hurt = 1 - Math.min(1, t.hp / (t.dam ? 200 : 40));
+    const hurt = 1 - Math.min(1, t.hp / (t.dam ? 200 : t.near >= 0 ? 16 : 40));
     const corners = [[x, y], [x, y + 1], [x + 1, y + 1], [x + 1, y]];
-    const cols = corners.map(c => colorAt(...c).lerp(MUD, hurt * .85));
+    const cols = corners.map(c => { const g = colorAt(...c); if (t.near >= 0) g.lerp(FAR, .45 + t.near % 3 * .13); if (t.rock) g.lerp(STONE, .7); return g.lerp(MUD, hurt * .85); });
     quad(corners.map(c => { const [a, b] = corner(...c); return [a, -hurt * .12, b]; }), cols, [0, 1, 0], corners.map(([a, b]) => [a / 5, b / 5]));
     for (const [nx, ny, a, b] of [[0, 1, [x, y + 1], [x + 1, y + 1]], [1, 0, [x + 1, y + 1], [x + 1, y]], [0, -1, [x + 1, y], [x, y]], [-1, 0, [x, y], [x, y + 1]]]) {
-      if (inside(x + nx, y + ny) && S.tiles[idx(x + nx, y + ny)].land) continue;
-      const top = [CLIFF, CLIFF], bot = CLIFF2, from = corner(...a), to = corner(...b);
-      quad([[from[0], -hurt * .12, from[1]], [from[0], -.5, from[1]], [to[0], -.5, to[1]], [to[0], -hurt * .12, to[1]]], [top[0], bot, bot, top[1]], [nx, 0, ny], [[0, .2], [0, 0], [.2, 0], [.2, .2]]);
+      const other = inside(x + nx, y + ny) && S.tiles[idx(x + nx, y + ny)];
+      const from = corner(...a), to = corner(...b);
+      if (other && other.land) { // hranice domácí země
+        if (t.near < 0 && other.near >= 0) {
+          const mx = -nx * .09, my = -ny * .09, up = [0, 1, 0];
+          quad([[from[0], .012, from[1]], [to[0], .012, to[1]], [to[0] + mx, .012, to[1] + my], [from[0] + mx, .012, from[1] + my]], [BORDER, BORDER, BORDER, BORDER], up, [[0, 0], [0, 0], [0, 0], [0, 0]]);
+        }
+        continue;
+      }
+      quad([[from[0], -hurt * .12, from[1]], [from[0], -.5, from[1]], [to[0], -.5, to[1]], [to[0], -hurt * .12, to[1]]], [CLIFF, CLIFF2, CLIFF2, CLIFF], [nx, 0, ny], [[0, .2], [0, 0], [.2, 0], [.2, .2]]);
     }
   }
   const g = new THREE.BufferGeometry();
   for (const [name, arr, n] of [["position", pos, 3], ["color", col, 3], ["normal", nor, 3], ["uv", uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(arr, n));
-  ground.geometry.dispose(); ground.geometry = g;
-  S.tiles.forEach((t, i) => landData.fill(t.land ? 255 : 0, i * 4, i * 4 + 4));
-  landTex.needsUpdate = true;
+  if (!groundChunks[k]) { const m = new THREE.Mesh(g, ground.material); m.receiveShadow = true; m.castShadow = ground.castShadow; scene.add(m); groundChunks[k] = m; }
+  else { groundChunks[k].geometry.dispose(); groundChunks[k].geometry = g; }
 }
 
 // statické ozdoby sloučí do jednoho objektu (mnohem rychlejší vykreslení)
@@ -1710,7 +2017,7 @@ function bake(group) {
 // co na poli roste: les, pole, kameny (jen ve vnitrozemí a mimo cesty)
 function decorKind(x, y) {
   const i = idx(x, y), t = S.tiles[i];
-  if (!t.land || t.b || t.dam || t.ore > 0 || isCoast(S, i) || x === S.praha.x || y === S.praha.y) return null;
+  if (!t.land || t.rock || t.b || t.dam || t.ore > 0 || isCoast(S, i) || x === S.praha.x || y === S.praha.y) return null;
   const n = noise(Math.floor(x / 3) * 17 + Math.floor(y / 3) * 71);
   if (n < .24 && noise(i) < .75) return "forest";
   if (n > .82) return "field";
@@ -1718,40 +2025,89 @@ function decorKind(x, y) {
   if (noise(i + 21) < .09 && (Math.abs(x - S.praha.x) === 1 || Math.abs(y - S.praha.y) === 1)) return "home";
   return noise(i + 4) < .18 ? "bush" : null;
 }
-function buildDecor() {
-  for (const g of [decorGroup, roadGroup]) { g.children.forEach(m => m.geometry.dispose()); g.clear(); }
-  propGroup.clear();
-  const put = (key, width, x, z, turn) => { const o = prop(key, width, turn); o.position.set(x, 0, z); propGroup.add(o); };
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const kind = decorKind(x, y), i = idx(x, y);
+// modely se slijí podle materiálu, aby jich grafika nekreslila tisíce zvlášť
+function weld(source, target) {
+  const buckets = new Map();
+  source.updateMatrixWorld(true);
+  source.traverse(m => {
+    if (!m.isMesh) return;
+    if (!buckets.has(m.material)) buckets.set(m.material, []);
+    buckets.get(m.material).push(m);
+  });
+  for (const [material, meshes] of buckets) {
+    const names = ["position", "normal", "uv", "color"].filter(n => meshes.every(m => m.geometry.attributes[n]));
+    const data = Object.fromEntries(names.map(n => [n, []]));
+    for (const m of meshes) {
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      for (const n of names) { // modely mívají celočíselná data, před posunutím je převedeme
+        const a = g.attributes[n], flat = new Float32Array(a.count * a.itemSize);
+        for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) flat[i * a.itemSize + k] = a[["getX", "getY", "getZ", "getW"][k]](i);
+        g.setAttribute(n, new THREE.BufferAttribute(flat, a.itemSize));
+      }
+      g.applyMatrix4(m.matrixWorld);
+      for (const n of names) for (const v of g.attributes[n].array) data[n].push(v);
+      g.dispose();
+    }
+    const geometry = new THREE.BufferGeometry();
+    for (const n of names) geometry.setAttribute(n, new THREE.Float32BufferAttribute(data[n], meshes[0].geometry.attributes[n].itemSize));
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    target.add(mesh);
+  }
+}
+const decorChunks = [];
+function buildDecor(k) {
+  const chunk = decorChunks[k] ||= new THREE.Group();
+  if (!chunk.parent) scene.add(chunk);
+  chunk.children.forEach(m => m.geometry.dispose()); chunk.clear();
+  const flat = new THREE.Group(), props = new THREE.Group(), p = S.praha;
+  const put = (key, width, x, z, turn) => { const o = prop(key, width, turn); o.position.set(x, 0, z); props.add(o); };
+  for (const [x, y] of chunkTiles(k)) {
+    const t = S.tiles[idx(x, y)], i = idx(x, y);
+    if (t.bridge) { // most přes řeku
+      const along = inside(x - 1, y) && S.tiles[idx(x - 1, y)].land || inside(x + 1, y) && S.tiles[idx(x + 1, y)].land;
+      box(flat, "#a89e86", x + .5, -.07, y + .5, along ? 1.06 : .62, .08, along ? .62 : 1.06);
+      for (const side of [-.3, .3]) box(flat, "#6d665a", x + .5 + (along ? 0 : side), .01, y + .5 + (along ? side : 0), along ? 1.06 : .05, .09, along ? .05 : 1.06);
+      continue;
+    }
+    if (t.land && t.rock) { // hory se sněhem na vrcholech
+      for (let n = 0; n < 2; n++) {
+        const ox = x + .3 + noise(i + n * 7) * .4, oz = y + .3 + noise(i + n * 11) * .4, h = .55 + noise(i + n * 3) * .9, w = .75 + noise(i + n) * .35;
+        part(flat, "pyr", noise(i + n) > .5 ? "#7d766a" : "#6b665d", ox, h / 2, oz, w, h, w).rotation.y = noise(i + n * 5) * 3;
+        if (h > .95) part(flat, "pyr", "#f4f6f8", ox, h * .83, oz, w * .36, h * .35, w * .36).rotation.y = noise(i + n * 5) * 3;
+      }
+      continue;
+    }
+    if (x === p.x || y === p.y) { // cesty od hlavního města
+      const horizontal = y === p.y, step = horizontal ? Math.sign(x - p.x) : Math.sign(y - p.y);
+      let open = !!step;
+      for (let q = step; open && q !== (horizontal ? x - p.x : y - p.y) + step; q += step) {
+        const j = horizontal ? idx(p.x + q, p.y) : idx(p.x, p.y + q);
+        if (!S.tiles[j].land || S.tiles[j].rock || isCoast(S, j)) open = false;
+      }
+      if (open) box(flat, "#b39c70", x + .5 - (horizontal ? step * .5 : 0), 0, y + .5 - (horizontal ? 0 : step * .5), horizontal ? 1.02 : .26, .015, horizontal ? .26 : 1.02);
+    }
+    const kind = decorKind(x, y);
     if (!kind) continue;
     const turn = Math.floor(noise(i + 5) * 6) * Math.PI / 3;
-    if (kind === "forest") {
-      put(["treesA", "treesB", "treesC"][Math.floor(noise(i + 1) * 3)], .95 + noise(i) * .2, x + .5, y + .5, turn);
-    } else if (kind === "field") {
+    if (kind === "forest") put(["treesA", "treesB", "treesC"][Math.floor(noise(i + 1) * 3)], .95 + noise(i) * .2, x + .5, y + .5, turn);
+    else if (kind === "field") {
       const gold = noise(Math.floor(x / 3) + Math.floor(y / 3) * 5) > .5;
-      box(decorGroup, gold ? "#a88a38" : "#6b5232", x + .5, 0, y + .5, .92, .02, .92);
-      for (let k = 0; k < 5; k++) for (let n = 0; n < 9; n++)
-        part(decorGroup, "pyr", gold ? (n % 2 ? "#e2c454" : "#cfae3c") : (n % 2 ? "#7ea83a" : "#679030"), x + .14 + k * .18, .06, y + .11 + n * .097, .09, .09 + noise(i + k * 9 + n) * .04, .08);
-      if (gold && noise(i + 2) > .7) put("haybale", .3, x + .5, y + .5, turn);
+      box(flat, gold ? "#a88a38" : "#6b5232", x + .5, 0, y + .5, .92, .02, .92);
+      for (let a = 0; a < 4; a++) for (let n = 0; n < 6; n++)
+        part(flat, "pyr", gold ? (n % 2 ? "#e2c454" : "#cfae3c") : (n % 2 ? "#7ea83a" : "#679030"), x + .17 + a * .22, .06, y + .13 + n * .148, .12, .1 + noise(i + a * 9 + n) * .04, .11);
+      if (gold && noise(i + 2) > .8) put("haybale", .3, x + .5, y + .5, turn);
     } else if (kind === "rock") put(noise(i) > .5 ? "rock" : "rock2", .45 + noise(i + 3) * .25, x + .5, y + .5, turn);
     else if (kind === "home") put(noise(i + 1) > .5 ? "home" : "home2", .62, x + .5, y + .5, turn);
     else put(noise(i + 1) > .5 ? "tree" : "tree2", .34, x + .3 + noise(i) * .4, y + .3 + noise(i + 2) * .4, turn);
   }
-  const p = S.praha;
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    let x = p.x, y = p.y;
-    while (inside(x + dx, y + dy) && S.tiles[idx(x + dx, y + dy)].land && !isCoast(S, idx(x + dx, y + dy))) {
-      x += dx; y += dy;
-      box(roadGroup, "#b39c70", x + .5 - dx * .5, 0, y + .5 - dy * .5, dx ? 1.02 : .26, .015, dy ? 1.02 : .26);
-    }
-  }
-  bake(decorGroup); bake(roadGroup);
+  if (flat.children.length) { bake(flat); weld(flat, chunk); flat.children.forEach(m => m.geometry.dispose()); }
+  weld(props, chunk);
 }
 
 // ----- propojení modelů se stavem hry -----
 const models = new Map(); // herní objekt -> model
-let groundSig = "", decorSig = "";
+let groundSig = [], decorSig = [], landDone = false;
 
 function buildOre() {
   oreGroup.children.forEach(m => m.geometry.dispose()); oreGroup.clear();
@@ -1771,11 +2127,18 @@ function buildOre() {
 function sync(dt) {
   const os = S.tiles.map(t => t.land && t.ore > 0 ? Math.ceil(t.ore / 70) : 0).join();
   if (os !== oreSig) { oreSig = os; buildOre(); }
-  const gs = S.tiles.map(t => t.land ? (t.dam ? "d" : "") + Math.ceil(t.hp / (t.dam ? 25 : 8)) : ".").join("");
-  if (gs !== groundSig) { groundSig = gs; buildGround(); }
-  const ds = S.tiles.map(t => t.land ? (t.b ? "b" : t.dam ? "d" : t.ore > 0 ? "o" : "1") : "0").join("");
-  if (ds !== decorSig) { decorSig = ds; buildDecor(); }
-
+  let land = false;
+  for (let k = 0; k < CHUNKS * CHUNKS; k++) {
+    let gs = "", ds = "";
+    for (const [x, y] of chunkTiles(k)) {
+      const t = S.tiles[idx(x, y)];
+      gs += t.land ? (t.dam ? "d" : "") + Math.ceil(t.hp / (t.dam ? 25 : t.near >= 0 ? 6 : 8)) : ".";
+      ds += t.land ? (t.b ? "b" : t.dam ? "d" : t.ore > 0 ? "o" : "1") : t.bridge ? "m" : "0";
+    }
+    if (gs !== groundSig[k]) { land ||= groundSig[k]?.includes(".") !== gs.includes(".") || (groundSig[k] || "").split(".").length !== gs.split(".").length; groundSig[k] = gs; buildGround(k); }
+    if (ds !== decorSig[k]) { decorSig[k] = ds; buildDecor(k); }
+  }
+  if (land || !landDone) { S.tiles.forEach((t, i) => landData.fill(t.land ? 255 : 0, i * 4, i * 4 + 4)); landTex.needsUpdate = true; landDone = true; }
   const live = new Set();
   const get = (key, make, kind) => {
     let o = models.get(key);
@@ -1786,7 +2149,7 @@ function sync(dt) {
     const x = i % W + .5, z = Math.floor(i / W) + .5;
     if (t.dam) get("dam" + i, () => buildingModel("hraz"), "dam").obj.position.set(x, 0, z);
     if (!t.b) return;
-    const o = get(t.b, () => buildingModel(t.b.type), "building"), u = o.obj.userData;
+    const o = get(t.b, () => buildingModel(t.b.type, t.b.name), "building"), u = o.obj.userData;
     o.obj.position.set(x, 0, z);
     if (t.b.type === "praha") o.obj.scale.setScalar(1.3);
     if (u.flag) u.flag.rotation.y = Math.sin(clock * 5) * .35;
@@ -1978,7 +2341,7 @@ function updateCamera() {
 }
 function clampCam() {
   if (!cam) return;
-  cam.z = Math.max(1, Math.min(8, cam.z));
+  cam.z = Math.max(1, Math.min(11, cam.z));
   cam.x = Math.max(2, Math.min(W - 2, cam.x)); cam.y = Math.max(2, Math.min(H - 2, cam.y));
   updateCamera();
 }
@@ -2008,12 +2371,12 @@ function world(p) { // pixely -> herní bod na zemi
 }
 
 function reset(cfg = FREE, lvl = level) {
-  S = newGame(Math.random, { ...withLevel(cfg, lvl), level: lvl }); S.guard = guardOn; groups = noGroups(); heard.waves = 0; heard.blasts = 0; heard.over = false; msgTimer = 0; sel = new Set(); mode = null; paused = false; shownLog = 0; drag = null; groundSig = decorSig = oreSig = "";
+  S = newGame(Math.random, { ...withLevel(cfg, lvl), level: lvl }); S.guard = guardOn; groups = noGroups(); heard.waves = 0; heard.blasts = 0; heard.over = false; msgTimer = 0; sel = new Set(); mode = null; paused = false; shownLog = 0; drag = null; groundSig = []; decorSig = []; oreSig = ""; landDone = false;
   for (const o of models.values()) scene.remove(o.obj);
   models.clear();
   for (const p of particles) scene.remove(p.s);
   particles.length = 0;
-  cam = { x: S.praha.x + .5, y: S.praha.y + .5, z: cv.clientWidth < 700 ? 4.6 : 3 };
+  cam = { x: S.praha.x + .5, y: S.praha.y + .5, z: cv.clientWidth < 700 ? 6.4 : 4.2 };
   updateCamera();
   $("msg").textContent = "";
 }
@@ -2032,6 +2395,14 @@ function drawOverlay() {
     healthBar(project(i % W + .5, Math.floor(i / W) + .5, t.b.type === "praha" ? 1.9 : 1.1), t.b.hp / t.b.max, 40);
   }
   const label = (p, text) => { og.font = "bold 12px sans-serif"; og.textAlign = "center"; const w = og.measureText(text).width + 10; og.fillStyle = "#000b"; og.fillRect(p.x - w / 2, p.y - 12, w, 16); og.fillStyle = "#ffd94a"; og.fillText(text, p.x, p.y); };
+  og.font = "bold 14px Georgia,serif"; og.textAlign = "center";
+  (S.neighbours || []).forEach((name, n) => {
+    let x = 0, y = 0, k = 0;
+    S.tiles.forEach((t, i) => { if (t.near === n && t.land) { x += i % W + .5; y += Math.floor(i / W) + .5; k++; } });
+    if (k < 8) return;
+    const p = project(x / k, y / k, 1);
+    og.lineWidth = 3; og.strokeStyle = "#000a"; og.strokeText(name.toUpperCase(), p.x, p.y); og.fillStyle = "#e8e2d0"; og.fillText(name.toUpperCase(), p.x, p.y);
+  });
   for (const t of standing(S)) label(project(t.i % W + .5, Math.floor(t.i / W) + .5, 1.05), t.name);
   for (const c of S.convoys) { const p = project(c.x, c.y, .5); label({ x: p.x, y: p.y - 10 }, "uprchlíci"); healthBar(p, c.hp / c.max, 40); }
   for (const n of S.nests) if (n.hp > 0) healthBar(project(n.x, n.y, 1.3), n.hp / n.max, 52);
@@ -2184,13 +2555,13 @@ const GAME = "mloci-hra";
 function saveGame() {
   if (!S || !S.t || S.over) return;
   const { cfg, rng, shots, ...state } = S;
-  try { localStorage.setItem(GAME, JSON.stringify({ v: 2, mission: current, arms: cfg.arms || 0, level: cfg.level, groups: groups.map(g => [...g]), state })); } catch {}
+  try { localStorage.setItem(GAME, JSON.stringify({ v: 3, mission: current, arms: cfg.arms || 0, level: cfg.level, groups: groups.map(g => [...g]), state })); } catch {}
 }
 const dropGame = () => { try { localStorage.removeItem(GAME); } catch {} };
 function savedGame() {
   try {
     const g = JSON.parse(localStorage.getItem(GAME));
-    return g && g.v === 2 && (g.mission < 0 || MISSIONS[g.mission]) ? g : null;
+    return g && g.v === 3 && (g.mission < 0 || MISSIONS[g.mission]) ? g : null;
   } catch { return null; }
 }
 function resume(g) {
@@ -2198,7 +2569,6 @@ function resume(g) {
   reset(current < 0 ? FREE : { ...MISSIONS[current], arms: g.arms }, g.level);
   const fresh = S.tiles;
   Object.assign(S, g.state, { shots: [] });
-  if (!g.state.towns) S.towns = [];
   S.tiles.forEach((t, i) => { if (t.ore === undefined) t.ore = t.b ? 0 : fresh[i].ore; });
   guardOn = S.guard; groups = noGroups().map((_, i) => new Set(g.groups[i] || []));
   heard.waves = S.waves; heard.blasts = S.blasts;
@@ -2283,6 +2653,8 @@ const HELP = `<h3>Válka s mloky</h3>
 <b>Rozkazy:</b> klepněte na jednotku nebo ji obtáhněte rámečkem, pak klepněte na cíl.<br>
 <b>Proud:</b> budovy spotřebovávají elektřinu (dole <i>spotřeba / výroba</i>). Když chybí, děla pálí třikrát pomaleji a továrny vydělávají polovic. Pomůže <i>elektrárna</i>.<br>
 <b>Zvláštní mloci:</b> <i>sapéři</i> (se sudem) vyhazují budovy a hráze, zastřelte je dřív. <i>Mločí děla</i> (na voru) střílejí z dálky.<br>
+<b>Sousedé:</b> mloci jim postupně ukrajují zemi. Dokud drží, posílají vám peníze. Hory jsou neprůchodné, přes řeky vedou mosty.<br>
+<b>Obchod s mloky</b> vynáší a zpomaluje jejich útoky, ale vyzbrojuje je.<br>
 <b>Uhlí:</b> postavte <i>silo</i> poblíž černých ložisek, harvestr k němu dostanete zdarma a sám vozí peníze. Vyberte ho a klepněte na jiné ložisko, když ho chcete přesunout. Hlídejte ho před mloky.<br>
 <b>Velení:</b> Ctrl + číslo (1–5) uloží skupinu, číslo ji vybere, dvojí stisk na ni skočí kamerou, Shift + číslo ji přidá. Dvojklik na jednotku vybere všechny stejné, Shift + klepnutí přidává. <i>A</i> celá armáda, <i>S</i> stát, <i>G</i> stráž, <i>H</i> Praha. Shift + klepnutí v panelu verbuje po pěti, <i>Shromaždiště</i> určí, kam noví dojdou.<br>
 <b>Ukládání:</b> rozehraná hra se ukládá sama, v nabídce v ní můžete pokračovat. Obtížnost se volí v nabídce před začátkem.<br>
@@ -2505,6 +2877,7 @@ function refresh() {
     + `<span>Výzbroj mloků <b>${Math.floor(S.arms)}</b></span>`;
   if (S.towns.length) $("stats").innerHTML += `<span>${S.tiles[S.towns[0].i].b?.type === "pristav" || S.cfg.loseTowns ? "Přístavy" : "Města"} <b>${standing(S).length} / ${S.towns.length}</b></span>`;
   const el = power(S);
+  if (S.nearTotal) $("stats").innerHTML += `<span>Sousedé <b>${Math.round((S.left ?? 1) * 100)} %</b></span>`;
   $("stats").innerHTML += `<span${el.short ? ' class="short"' : ""}>Proud <b>${el.used} / ${el.made}</b></span>`;
   const chosen = S.units.filter(u => sel.has(u.id));
   if (chosen.length) $("stats").innerHTML += `<span>Vybráno: <b>${Object.entries(UNIT).map(([k, d]) => [d.name, chosen.filter(u => u.kind === k).length]).filter(x => x[1]).map(([n, c]) => `${c}× ${n}`).join(", ")}</b></span>`;
@@ -2525,7 +2898,7 @@ function refresh() {
   $("speed").textContent = `Rychlost ${speed}×`;
   $("trade").setAttribute("aria-pressed", S.trade);
   const deal = c.trade || "Obchodovat s mloky";
-  $("trade").textContent = S.trade ? `✔ ${c.trade || "Obchodujete"} (+${c.rate}/s)` : `${deal} (+${c.rate}/s)`;
+  $("trade").textContent = S.trade ? `✔ ${c.trade || "Obchodujete"} (+${tradeRate(S)}/s, klid zbraní)` : `${deal} (+${tradeRate(S)}/s, mloci poleví)`;
   if (S.log.length > shownLog) { shownLog = S.log.length; $("msg").textContent = S.log.at(-1); msgTimer = 7; }
 }
 
