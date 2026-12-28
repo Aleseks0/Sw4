@@ -11,7 +11,7 @@
   #app { display:grid; grid-template-columns:minmax(0,1fr) 232px; grid-template-rows:minmax(0,1fr); height:100vh; height:100dvh; }
   #view { position:relative; overflow:hidden; }
   #cv { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; }
-  #msg { z-index:1; position:absolute; left:10px; top:8px; right:10px; color:#ffd94a; font-weight:bold; text-shadow:1px 1px 2px #000,0 0 4px #000; pointer-events:none; }
+  #msg { z-index:1; position:absolute; left:10px; top:46px; right:10px; color:#ffd94a; font-weight:bold; text-shadow:1px 1px 2px #000,0 0 4px #000; pointer-events:none; }
   #stats { z-index:1; position:absolute; left:10px; bottom:8px; display:flex; flex-wrap:wrap; gap:4px; pointer-events:none; }
   #stats span { background:#000b; border:1px solid #7a1f18; padding:3px 9px; }
   #stats span.short { background:#8a1c10ee; border-color:#ffd94a; }
@@ -36,24 +36,52 @@
   dialog::backdrop { background:#000b; }
   dialog h3 { margin-top:0; font-size:24px; text-align:center; color:#ff6a50; text-transform:uppercase; letter-spacing:2px; }
   dialog button { padding:8px 24px; display:block; margin:6px auto 0; min-width:220px; }
-  dialog.menu { max-width:640px; width:calc(100vw - 20px); padding:0; border:4px ridge #b8862c; background:#10161c; }
-  .menu #dlgBody { text-align:center; padding:14px 16px 10px; background:radial-gradient(ellipse at 50% 120%,#1f6f86,#12323f 45%,#0d1319 75%); border-bottom:3px double #b8862c; }
-  .menu h1 { margin:0; font:bold 44px/1.05 Georgia,serif; letter-spacing:3px; text-transform:uppercase; color:#ffd94a; text-shadow:0 3px 0 #7a1f18,0 6px 14px #000; }
-  .menu .sub { margin:4px 0 0; font:italic 14px Georgia,serif; color:#cfe3e6; }
-  .menu .hero { display:flex; justify-content:center; align-items:flex-end; gap:8px; }
-  .menu .hero img { width:38%; max-width:230px; height:auto; filter:drop-shadow(0 8px 8px #000a); }
-  .menu .track { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin-top:6px; }
-  .menu .track div { border:1px solid #5c6a70; background:#0008; padding:4px 1px; font-size:10px; overflow:hidden; color:#9fb0b6; }
-  .menu .track b { display:block; font:bold 18px Georgia,serif; }
-  .menu .track .done { border-color:#4c9a54; color:#bfe8c2; }
-  .menu .track .now { border-color:#ffd94a; color:#fff1b0; box-shadow:0 0 10px #ffd94a66; }
-  .menu #dlgBtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px 16px 16px; }
-  .menu #dlgBtns button { margin:0; min-width:0; padding:9px 10px; text-align:left; border:1px solid #b8862c; border-left-width:5px; border-radius:2px; background:linear-gradient(#2e3d46,#18222a); }
-  .menu #dlgBtns button:hover { background:linear-gradient(#7a2a20,#4a1812); }
-  .menu #dlgBtns button b { display:block; font:bold 17px Georgia,serif; color:#ffe9a0; }
+  #top { position:absolute; z-index:2; top:6px; right:8px; display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; max-width:calc(100% - 16px); }
+  #top button { min-width:34px; height:32px; padding:2px 9px; border:1px solid #8a7a50; border-radius:4px; background:#10161ccc; }
+  #top button:hover, #selbar button:hover { border-color:#ffd94a; color:#fff1b0; }
+  #selbar { position:absolute; z-index:2; right:8px; bottom:44px; display:flex; align-items:center; gap:8px; padding:6px 8px; background:#10161ce6; border:1px solid #b8862c; border-radius:6px; }
+  #selbar[hidden] { display:none; }
+  #selbar b { color:#ffe9a0; }
+  #selbar button { border:1px solid #8a7a50; border-radius:4px; padding:5px 10px; }
+  .cameo u { position:absolute; left:3px; top:2px; text-decoration:none; font-size:10px; padding:0 3px; border-radius:3px; background:#000b; color:#cfe3e6; text-transform:uppercase; }
+  .cameo:hover:not(:disabled) { border-color:#ffd94a; filter:brightness(1.2); }
+  #tip { position:fixed; z-index:5; width:200px; padding:8px 10px; background:#10161cf5; border:1px solid #b8862c; border-radius:6px; pointer-events:none; box-shadow:0 6px 20px #000a; }
+  #tip b { display:block; color:#ffe9a0; font-size:14px; } #tip small { display:block; margin-top:4px; color:#b9c7cc; }
+  @media (pointer:coarse) { #tip { display:none; } .cameo u { display:none; } }
+
+  /* hlavní nabídka: plakát přes celou obrazovku, za ním pluje mapa */
+  dialog.menu { max-width:none; max-height:none; width:100vw; height:100vh; height:100dvh; margin:0; padding:clamp(12px,3vh,36px) clamp(12px,5vw,80px); border:0; font-size:15px;
+    background:linear-gradient(105deg,#07131bf5 0%,#0a1d27e0 40%,#0d2a3580 65%,#0a1d27ee 82%,#07131bfa 100%); overflow:auto; }
+  body:has(dialog.menu[open]) :is(#top, #msg, #stats, #selbar) { visibility:hidden; }
+  dialog.menu[open] { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,420px); grid-template-rows:auto 1fr auto; grid-template-areas:"head head" "hero btns" "track track"; gap:14px 30px; }
+  dialog.menu::backdrop { background:transparent; }
+  .menu #dlgBody { display:contents; }
+  .menu header { grid-area:head; border-bottom:2px solid #b8862c; padding-bottom:10px; }
+  .menu header small { display:block; letter-spacing:6px; text-transform:uppercase; font-size:11px; color:#d9b765; }
+  .menu h1 { margin:4px 0 0; font:900 clamp(32px,7vw,78px)/1 Georgia,"Times New Roman",serif; letter-spacing:.06em; text-transform:uppercase; color:#f3e7c4; text-shadow:0 4px 0 #9a2a20,0 10px 30px #000; }
+  .menu .hero { grid-area:hero; position:relative; display:flex; align-items:center; justify-content:center; min-height:0; }
+  .menu .hero::before { content:""; position:absolute; width:min(46vh,90%); aspect-ratio:1; border-radius:50%;
+    background:repeating-conic-gradient(#9a2a2055 0 8deg,#0000 8deg 16deg); -webkit-mask:radial-gradient(#000 45%,#0000 70%); mask:radial-gradient(#000 45%,#0000 70%); }
+  .menu .hero img { position:relative; min-width:0; height:auto; filter:drop-shadow(0 12px 14px #000c); }
+  .menu .hero img:first-child { width:52%; max-width:390px; } .menu .hero img:last-child { width:44%; max-width:330px; align-self:flex-end; }
+  .menu #dlgBtns { grid-area:btns; display:flex; flex-direction:column; justify-content:center; gap:10px; }
+  .menu #dlgBtns button { margin:0; min-width:0; width:100%; padding:11px 18px; text-align:left; color:#f3e7c4; background:linear-gradient(90deg,#122c38f2,#0c1a22e6); border:1px solid #b8862c88; border-left:6px solid #b8862c; border-radius:0 8px 8px 0; transition:transform .12s,background .12s; }
+  .menu #dlgBtns button:hover, .menu #dlgBtns button:focus-visible { transform:translateX(-8px); border-left-color:#ffd94a; background:linear-gradient(90deg,#8e2a20,#4a1812); }
+  .menu #dlgBtns button:first-child { border-left-color:#d8402e; padding-top:15px; padding-bottom:15px; }
+  .menu #dlgBtns button b { display:block; font:bold 20px Georgia,serif; letter-spacing:.04em; }
   .menu #dlgBtns button small { color:#b9c7cc; font-size:12px; }
-  .menu #dlgBtns button.wide { grid-column:1 / -1; }
-  @media (max-width:520px) { .menu .track { grid-template-columns:repeat(4,1fr); } .menu h1 { font-size:30px; } .menu #dlgBtns { grid-template-columns:1fr; } }
+  .menu .track { grid-area:track; display:grid; grid-template-columns:repeat(7,1fr); position:relative; }
+  .menu .track::before { content:""; position:absolute; left:7%; right:7%; top:15px; border-top:2px dashed #b8862c99; }
+  .menu .track div { position:relative; text-align:center; font-size:11px; color:#9fb0b6; }
+  .menu .track b { display:block; width:32px; height:32px; margin:0 auto 4px; border-radius:50%; border:2px solid #5c6a70; background:#0c1a22; font:bold 15px/28px Georgia,serif; }
+  .menu .track .done { color:#bfe8c2; } .menu .track .done b { border-color:#4c9a54; background:#1c4a2a; }
+  .menu .track .now { color:#fff1b0; } .menu .track .now b { border-color:#ffd94a; background:#9a2a20; box-shadow:0 0 14px #ffd94a88; }
+  @media (max-width:760px), (max-height:520px) {
+    dialog.menu[open] { display:flex; flex-direction:column; }
+    dialog.menu { background:#07131bee; }
+    .menu .hero { display:none; }
+    .menu .track { grid-template-columns:repeat(4,1fr); gap:8px 0; } .menu .track::before { display:none; }
+  }
   .grid.five { grid-template-columns:repeat(5,1fr); }
   .grid.five button { padding:3px 0; font-size:12px; }
   .news { background:#efe6d2; color:#23201a; font-family:Georgia,serif; padding:4px 18px 8px; margin-bottom:6px; }
@@ -68,6 +96,12 @@
     #side { border-left:0; border-top:3px solid #111; }
     .grid { grid-template-columns:repeat(4,1fr); }
     #radar { max-width:200px; align-self:center; }
+    #top { right:4px; top:4px; gap:2px; flex-wrap:nowrap; }
+    #top button { min-width:0; height:30px; padding:1px 7px; font-size:11px; }
+    #msg { top:40px; }
+    #selbar { bottom:auto; top:40px; right:4px; }
+    #selbar:not([hidden]) ~ * { display:none; }
+    body:has(#selbar:not([hidden])) #msg { top:84px; }
   }
 </style>
 </head>
@@ -78,6 +112,13 @@
     <canvas id="over"></canvas>
     <div id="msg" aria-live="polite"></div>
     <div id="stats"></div>
+    <div id="top">
+      <button id="home" title="na hlavní město (H)">⌂</button>
+      <button id="pause">Pauza</button><button id="speed">Rychlost 1×</button>
+      <button id="zin" title="přiblížit">＋</button><button id="zout" title="oddálit">－</button>
+      <button id="mute">Zvuk: ano</button><button id="help" title="jak se hraje">?</button><button id="menu">Nabídka</button>
+    </div>
+    <div id="selbar" hidden><b id="selname"></b><button id="selstop">Stát (S)</button><button id="desel">Zrušit (Esc)</button></div>
   </div>
   <div id="side">
     <div id="money"></div>
@@ -88,15 +129,11 @@
     <div class="grid five" id="groups"></div>
     <button id="army">Celá armáda (A)</button>
     <div class="grid"><button id="five">Po pěti: ne</button><button id="rally">Shromaždiště</button><button id="guard">Stráž: ano</button><button id="stop">Stát</button></div>
-    <div class="grid">
-      <button id="pause">Pauza</button><button id="speed">Rychlost 1×</button>
-      <button id="zin">Přiblížit +</button><button id="zout">Oddálit −</button>
-    </div>
-    <div class="grid"><button id="bomb">Hlubinná puma</button><button id="mute">Zvuk: ano</button></div>
+    <button id="bomb">Hlubinná puma</button>
     <button id="trade">Obchodovat s mloky</button>
-    <div class="grid"><button id="help">Jak se hraje</button><button id="menu">Nabídka</button></div>
   </div>
 </div>
+<div id="tip" hidden></div>
 <dialog id="dlg"><div id="dlgBody"></div><div id="dlgBtns"></div></dialog>
 
 <script src="vendor/three.min.js"></script>
@@ -2790,6 +2827,11 @@ function drawOverlay() {
     const i = S.tiles.indexOf(t);
     healthBar(project(i % W + .5, Math.floor(i / W) + .5, t.b.type === "praha" ? 1.9 : 1.1), t.b.hp / t.b.max, 40);
   }
+  marks = marks.filter(m => performance.now() - m.at < 700);
+  for (const m of marks) { // kam míří poslední rozkaz
+    const q = project(m.x, m.y, .1), k = (performance.now() - m.at) / 700;
+    og.strokeStyle = m.color; og.lineWidth = 3 * (1 - k) + .5; og.beginPath(); og.ellipse(q.x, q.y, 6 + 22 * (1 - k), (6 + 22 * (1 - k)) * .6, 0, 0, 7); og.stroke();
+  }
   const label = (p, text) => { og.font = "bold 12px sans-serif"; og.textAlign = "center"; const w = og.measureText(text).width + 10; og.fillStyle = "#000b"; og.fillRect(p.x - w / 2, p.y - 12, w, 16); og.fillStyle = "#ffd94a"; og.fillText(text, p.x, p.y); };
   og.font = "bold 14px Georgia,serif"; og.textAlign = "center";
   (S.neighbours || []).forEach((name, n) => {
@@ -2993,7 +3035,7 @@ function menu() {
     try { localStorage.setItem("mloci-obtiznost", level); } catch {}
     menu();
   }, "m-level"]);
-  show(`<h1>Válka s mloky</h1><p class="sub">strategie na motivy románu Karla Čapka</p>
+  show(`<header><small>Strategie na motivy románu Karla Čapka</small><h1>Válka s mloky</h1></header>
     <div class="hero"><img src="${art[0]}" alt="mlok s harpunou"><img src="${art[1]}" alt="Praha"></div>
     <div class="track">${MISSIONS.map((m, i) => `<div class="${i < done ? "done" : i === done ? "now" : ""}"><b>${i < done ? "✔" : i + 1}</b>${m.land}</div>`).join("")}</div>`, buttons, "menu");
 }
@@ -3054,7 +3096,8 @@ const HELP = `<h3>Válka s mloky</h3>
 <b>Uhlí:</b> postavte <i>silo</i> poblíž černých ložisek, harvestr k němu dostanete zdarma a sám vozí peníze. Vyberte ho a klepněte na jiné ložisko, když ho chcete přesunout. Hlídejte ho před mloky.<br>
 <b>Velení:</b> Ctrl + číslo (1–5) uloží skupinu, číslo ji vybere, dvojí stisk na ni skočí kamerou, Shift + číslo ji přidá. Dvojklik na jednotku vybere všechny stejné, Shift + klepnutí přidává. <i>A</i> celá armáda, <i>S</i> stát, <i>G</i> stráž, <i>H</i> Praha. Shift + klepnutí v panelu verbuje po pěti, <i>Shromaždiště</i> určí, kam noví dojdou.<br>
 <b>Ukládání:</b> rozehraná hra se ukládá sama, v nabídce v ní můžete pokračovat. Obtížnost se volí v nabídce před začátkem.<br>
-<b>Kamera:</b> šipky, kolečko myši, tažení pravým tlačítkem nebo dvěma prsty, klepnutí na radar.<br>
+<b>Klávesy:</b> Q W E R T U I staví, X C V B N M K verbují (se Shiftem po pěti).<br>
+<b>Kamera:</b> myš u okraje obrazovky, šipky, kolečko myši, tažení pravým tlačítkem nebo dvěma prsty, klepnutí na radar.<br>
 <b>Ostatní:</b> mezerník = pauza (rozkazy platí i při ní), Esc = zrušit výběr.</p>
 <p><b>Tank</b> potřebuje kasárny i továrnu a zasahuje víc mloků najednou. <b>Hlubinná puma</b> (s loděnicí) ničí mloky i hnízda v kruhu.</p>
 <p><b>Obchod s mloky</b> přidá peníze, ale mloci tím natrvalo sílí. V kampani se to přenáší do dalších misí.</p>`;
@@ -3074,10 +3117,20 @@ function show(html, buttons, style = "") {
 }
 
 const updaters = [];
+const HOTKEY = { "b-tovarna": "q", "b-kasarna": "w", "b-lodenice": "e", "b-delo": "r", "b-elektrarna": "t", "b-silo": "u", "b-hraz": "i",
+  "u-vojak": "x", "u-clun": "c", "u-tank": "v", "u-plamen": "b", "u-houfnice": "n", "u-vzducholod": "m", "u-harvestr": "k" };
 function cameo(parent, id, name, cost, title, image, onclick, state) {
   const b = document.createElement("button");
+  const key = HOTKEY[id];
   b.className = "cameo"; b.id = id; b.title = title;
-  b.innerHTML = `<img src="${image}" alt=""><i>${cost}</i><span>${name}</span>`;
+  b.innerHTML = `<img src="${image}" alt=""><i>${cost}</i><span>${name}</span>${key ? `<u>${key}</u>` : ""}`;
+  b.onmouseenter = () => {
+    const tip = $("tip"), r = b.getBoundingClientRect();
+    tip.innerHTML = `<b>${name} · ${cost}</b>${b.title}<small>${key ? `klávesa ${key.toUpperCase()}` : ""}${id.startsWith("u-") ? " · se Shiftem po pěti" : ""}</small>`;
+    b.dataset.title = b.title; tip.hidden = false;
+    tip.style.left = Math.max(4, r.left - 210) + "px"; tip.style.top = Math.min(r.top, innerHeight - tip.offsetHeight - 6) + "px";
+  };
+  b.onmouseleave = () => { $("tip").hidden = true; };
   b.onclick = e => { onclick(e); refresh(); };
   $(parent).appendChild(b);
   updaters.push(() => state(b));
@@ -3145,6 +3198,9 @@ $("stop").onclick = () => { for (const u of S.units) if (sel.has(u.id)) { u.path
 
 const togglePause = () => { paused = !paused; refresh(); };
 const zoomBy = f => { cam.z *= f; clampCam(); };
+$("home").onclick = () => centreOn(S.praha.x + .5, S.praha.y + .5);
+$("desel").onclick = () => { sel.clear(); mode = null; refresh(); };
+$("selstop").onclick = () => { $("stop").onclick(); refresh(); };
 $("pause").onclick = togglePause;
 $("speed").onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; refresh(); };
 $("mute").onclick = () => { muted = !muted; if (master) master.gain.value = muted ? 0 : .5; refresh(); };
@@ -3168,6 +3224,8 @@ addEventListener("keydown", e => {
     if (e.code === "KeyH") centreOn(S.praha.x + .5, S.praha.y + .5);
     refresh();
   }
+  const hot = !e.ctrlKey && !e.metaKey && !e.altKey && Object.keys(HOTKEY).find(id => HOTKEY[id] === e.key.toLowerCase());
+  if (hot && !e.repeat) { const b = $(hot); if (b && !b.hidden && !b.disabled) b.onclick(e); else sfx("denied"); }
   const step = 60;
   const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
   if (move) { e.preventDefault(); pan(...move); }
@@ -3188,6 +3246,15 @@ const pointers = new Map();
 let lastTap = null;
 let pinch = null;
 cv.oncontextmenu = e => e.preventDefault();
+// myš u okraje obrazovky posouvá mapu
+let edge = null;
+addEventListener("pointermove", e => {
+  if (e.pointerType !== "mouse") return;
+  const m = 14, x = e.clientX < m ? -1 : e.clientX > innerWidth - m ? 1 : 0, y = e.clientY < m ? -1 : e.clientY > innerHeight - m ? 1 : 0;
+  edge = x || y ? [x, y] : null;
+});
+document.addEventListener("pointerleave", () => { edge = null; });
+let marks = [];
 cv.onwheel = e => {
   e.preventDefault();
   if (!S) return;
@@ -3206,6 +3273,7 @@ cv.onpointermove = e => {
   const p = screen(e);
   if (!S) return;
   hover = world(p);
+  cv.style.cursor = mode ? "crosshair" : unitAt(p) ? "pointer" : sel.size ? "cell" : "default";
   if (!pointers.has(e.pointerId)) return;
   pointers.set(e.pointerId, p);
   if (pinch && pointers.size === 2) {
@@ -3253,13 +3321,21 @@ cv.onpointerup = e => {
       sel = new Set(S.units.filter(o => { const q = project(o.x, o.y, altOf(o.kind, .2)); return o.kind === u.kind && q.x >= 0 && q.y >= 0 && q.x <= cv.clientWidth && q.y <= cv.clientHeight; }).map(o => o.id));
     } else if (u) sel = new Set([u.id]);
     lastTap = u && { kind: u.kind, at: now };
-    if (!u) order(S, S.units.filter(u => sel.has(u.id)), w.x, w.y);
+    const chosen = S.units.filter(o => sel.has(o.id));
+    if (!u && chosen.length) {
+      order(S, chosen, w.x, w.y);
+      const foe = S.newts.some(m => dist(m, w) < 1.2) || S.nests.some(n => n.hp > 0 && dist(n, w) < 2);
+      marks.push({ x: w.x, y: w.y, at: performance.now(), color: foe ? "#ff4a3a" : "#5cff6a" });
+    }
   }
   refresh();
 };
 
 function refresh() {
   $("money").textContent = `$ ${Math.floor(S.money)}`;
+  const picked = S.units.filter(u => sel.has(u.id));
+  $("selbar").hidden = !picked.length;
+  if (picked.length) $("selname").textContent = Object.entries(UNIT).map(([k, d]) => [d.name, picked.filter(u => u.kind === k).length]).filter(x => x[1]).map(([n, c]) => `${c}× ${n}`).join(", ");
   const c = S.cfg, nests = S.nests.filter(n => n.hp > 0).length, boss = S.newts.find(m => m.boss);
   const goal = c.goal === "money" ? `Cíl <b>${Math.min(Math.floor(S.money), c.target)} / ${c.target}</b>`
     : c.goal === "survive" ? `Vlna <b>${S.waves} / ${c.waves}</b>`
@@ -3276,7 +3352,6 @@ function refresh() {
   if (S.nearTotal) $("stats").innerHTML += `<span>Sousedé <b>${Math.round((S.left ?? 1) * 100)} %</b></span>`;
   $("stats").innerHTML += `<span${el.short ? ' class="short"' : ""}>Proud <b>${el.used} / ${el.made}</b></span>`;
   const chosen = S.units.filter(u => sel.has(u.id));
-  if (chosen.length) $("stats").innerHTML += `<span>Vybráno: <b>${Object.entries(UNIT).map(([k, d]) => [d.name, chosen.filter(u => u.kind === k).length]).filter(x => x[1]).map(([n, c]) => `${c}× ${n}`).join(", ")}</b></span>`;
   updaters.forEach(f => f());
   const wait = Math.ceil(S.bombReady - S.t), bomb = $("bomb");
   bomb.textContent = wait > 0 ? `Puma za ${wait} s` : `Hlubinná puma ${BOMB.cost}`;
@@ -3309,6 +3384,9 @@ function frame(now) {
     if ((msgTimer -= dt) <= 0) $("msg").textContent = "";
   }
   const vis = running ? dt * speed : 0;
+  if ($("dlg").open && $("dlg").className === "menu") { // za nabídkou pomalu pluje mapa
+    cam.z = 2.4; cam.x = S.praha.x + Math.sin(now / 11000) * 7; cam.y = S.praha.y + Math.cos(now / 14000) * 7; clampCam();
+  } else if (edge && !$("dlg").open && !pointers.size) pan(edge[0] * 700 * dt, edge[1] * 700 * dt);
   if (S.waves !== heard.waves) { if (S.waves > heard.waves) { sfx("siren"); setTimeout(() => sfx("croak"), 900); } heard.waves = S.waves; }
   if (S.blasts !== heard.blasts) { heard.blasts = S.blasts; sfx("splash"); }
   if (!!S.over !== heard.over) { heard.over = !!S.over; if (S.over) sfx(S.over.won ? "win" : "lose"); }
