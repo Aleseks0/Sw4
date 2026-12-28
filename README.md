@@ -8,7 +8,7 @@ Hra v prohlížeči na motivy románu Karla Čapka. Žádná instalace, běží 
 
 **Cíl volné bitvy:** torpédovými čluny zničit všechna čtyři hnízda mloků a neztratit Prahu.
 
-**Kampaň:** sedm misí v různých zemích (Tana Masa, Francie, USA, Čína, Senegambie, Británie, Česko), na konci Praha. Mapy mají zjednodušený tvar skutečných zemí. Zbraně prodané mlokům se přenášejí do dalších misí, postup se ukládá v prohlížeči. K dispozici je i volná bitva na mapě Česka.
+**Kampaň:** sedm misí v různých zemích (Tana Masa, Francie, USA, Čína, Senegambie, Británie, Česko), na konci Praha. Mapy mají zjednodušený tvar skutečných zemí. Zbraně prodané mlokům se přenášejí do dalších misí, postup se ukládá v prohlížeči. K dispozici je i volná bitva na mapě Česka. Mise mají různé úkoly: v USA bráníte i další města, v Číně doprovázíte lodě s uprchlíky a v Británii udržujete přístavy.
 
 **Proud:** budovy potřebují elektřinu, kterou dodávají elektrárny. Bez ní děla pálí pomalu a továrny jedou napůl.
 
