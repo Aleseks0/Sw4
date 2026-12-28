@@ -46,9 +46,6 @@
   .cameo u { position:absolute; left:3px; top:2px; text-decoration:none; font-size:10px; padding:0 3px; border-radius:3px; background:#000b; color:#cfe3e6; text-transform:uppercase; }
   .cameo s { position:absolute; left:0; top:0; right:0; aspect-ratio:1.15; display:flex; align-items:center; justify-content:center; text-decoration:none; font-weight:bold; font-size:14px; color:#fff; text-shadow:0 0 4px #000,1px 1px 2px #000; pointer-events:none; }
   .cameo s[hidden] { display:none; }
-  .cameo.ready { border-color:#5cff6a; animation:ready 1s infinite alternate; }
-  .cameo.ready s { color:#5cff6a; font-size:13px; }
-  @keyframes ready { to { box-shadow:0 0 12px #5cff6a; } }
   .cameo:hover:not(:disabled) { border-color:#ffd94a; filter:brightness(1.2); }
   #tip { position:fixed; z-index:5; width:200px; padding:8px 10px; background:#10161cf5; border:1px solid #b8862c; border-radius:6px; pointer-events:none; box-shadow:0 6px 20px #000a; }
   #tip b { display:block; color:#ffe9a0; font-size:14px; } #tip small { display:block; margin-top:4px; color:#b9c7cc; }
@@ -155,7 +152,7 @@ const BUILD = {
   lodenice: { name:"Loděnice", cost:100, hp:200, coast:true, time:7, text:"umožní stavět čluny, jen na pobřeží" },
   delo:     { name:"Dělo",     cost:60,  hp:150, range:4.5, dmg:14, time:4, text:"samo pálí na mloky" },
   elektrarna: { name:"Elektrárna", cost:90, hp:180, time:6, text:"dodává proud (+12); každá budova něco spotřebuje" },
-  opravna:  { name:"Opravna",  cost:110, hp:220, time:8, text:"opravuje tanky, houfnice, harvestry a vzducholodě v okolí" },
+  opravna:  { name:"Opravna",  cost:110, hp:220, time:8, text:"tanky, houfnice, harvestry a vzducholodě do ní vjedou a opraví se" },
   silo:     { name:"Silo",     cost:180, hp:250, time:8, text:"sem harvestr vozí uhlí; první harvestr dostanete k silu zdarma" },
   mesto:    { name:"Město",    cost:0, hp:800, town:true },
   pristav:  { name:"Přístav",  cost:0, hp:800, town:true },
@@ -178,11 +175,11 @@ const DEPOSITS = [[-5, -3, 400], [4, 2, 400], [-7, 4, 700], [7, -6, 700]]; // po
 const POWER = { praha: 6, elektrarna: 12, tovarna: -3, kasarna: -2, lodenice: -3, delo: -2, silo: -2, opravna: -3 };
 function power(s) {
   let made = 0, used = 0;
-  for (const t of s.tiles) if (t.b) { const p = POWER[t.b.type] || 0; if (p > 0) made += p; else used -= p; }
+  for (const t of s.tiles) if (t.b && !(t.b.build > 0)) { const p = POWER[t.b.type] || 0; if (p > 0) made += p; else used -= p; }
   return { made, used, short: used > made };
 }
 const BOMB = { cost:150, cooldown:25, delay:1.6, radius:2.2, dmg:150, nest:350 };
-const canRecruit = (s, kind) => UNIT[kind].needs.every(n => buildings(s, n).length);
+const canRecruit = (s, kind) => UNIT[kind].needs.every(n => working(s, n).length);
 
 // ----- skutečné obrysy (Natural Earth, US Census): . moře, H domácí země, a… sousedé -----
 const GRID = {
@@ -882,25 +879,27 @@ function newGame(rng = Math.random, cfg = FREE) {
 
 function say(s, text) { s.log.push(text); }
 
-// jako v C&C: stavba se nejdřív v panelu připraví, hotovou pak umístíte
+// stavba se nejdřív umístí a pak roste na místě; staví se vždy jen jedna budova
 const atLimit = (s, type) => type === "tovarna" && buildings(s, "tovarna").length >= (s.cfg.factories ?? Infinity);
-function startBuild(s, type) {
-  const d = BUILD[type];
-  if (s.over || !d?.time || s.yard || s.money < d.cost || !s.cfg.build.includes(type) || atLimit(s, type)) return false;
-  s.money -= d.cost;
-  s.yard = { type, left: d.time, time: d.time };
-  return true;
+const site = s => s.tiles.find(t => t.b?.build > 0);                       // rozestavěná budova
+const working = (s, type) => buildings(s, type).filter(o => !(o.t.b.build > 0)); // jen dostavěné
+function finishBuild(s, t, i) {
+  delete t.b.build;
+  // k silu patří harvestr
+  if (t.b.type === "silo" && s.cfg.units.includes("harvestr") && harvesters(s).length < HARVEST.limit) spawnUnit(s, "harvestr", i);
 }
-function cancelBuild(s) {
-  if (!s.yard) return false;
-  s.money += BUILD[s.yard.type].cost; s.yard = null;
-  return true;
+function construct(s, dt) {
+  s.tiles.forEach((t, i) => {
+    if (!(t.b?.build > 0)) return;
+    t.b.build -= dt * (s.short ? .5 : 1);
+    if (t.b.build <= 0) finishBuild(s, t, i);
+  });
 }
 // prodej vrátí půl ceny podle stavu budovy
 function sell(s, x, y) {
   const t = tileAt(s, x, y);
   if (s.over || !t?.b || t.b.type === "praha" || t.b.town) return false;
-  s.money += Math.round(BUILD[t.b.type].cost * .5 * t.b.hp / t.b.max);
+  s.money += t.b.build > 0 ? BUILD[t.b.type].cost : Math.round(BUILD[t.b.type].cost * .5 * t.b.hp / t.b.max);
   t.b = null;
   return true;
 }
@@ -920,30 +919,57 @@ function repair(s, dt, built) {
     if (s.money >= cost) { b.hp += gain; s.money -= cost; }
     if (b.hp >= b.max) b.fix = false;
   }
-  const shops = built.filter(o => o.t.b?.type === "opravna").map(o => centre(o.i)), docks = built.filter(o => o.t.b?.type === "lodenice").map(o => centre(o.i));
-  for (const u of s.units) {
-    u.fixing = false;
-    const d = UNIT[u.kind];
-    if (s.short || !MACHINES.includes(u.kind) || u.hp >= d.hp || !(d.water ? docks : shops).some(c => dist(c, u) <= 2.6)) continue;
-    const gain = Math.min(d.hp - u.hp, 18 * dt), cost = gain / d.hp * d.cost * .35;
-    if (s.money >= cost) { u.hp += gain; s.money -= cost; u.fixing = true; }
-  }
+  for (const u of s.units) if (u.repairAt != null) service(s, u, dt);
 }
-// pošle stroje do nejbližší opravny
-function toRepair(s, units) {
+const shopFor = kind => UNIT[kind].water ? "lodenice" : "opravna";
+// kde stroj při opravě stojí: na plošině opravny, čluny na vodě hned u loděnice
+function bay(s, i, kind) {
+  if (!UNIT[kind].water) return { x: i % W + .6, y: Math.floor(i / W) + .6 };
+  const w = around(i).find(n => !s.tiles[n].land);
+  return w === undefined ? null : centre(w);
+}
+// stroj dojede k opravně, počká, až je volno, vjede dovnitř, opraví se a zase vyjede
+function service(s, u, dt) {
+  const d = UNIT[u.kind], b = s.tiles[u.repairAt].b, at = b?.type === shopFor(u.kind) ? bay(s, u.repairAt, u.kind) : null;
+  if (!at) { u.repairAt = null; u.docked = u.entering = u.fixing = false; return; }
+  if (u.docked) {
+    const gain = Math.min(d.hp - u.hp, d.hp * .09 * dt), cost = gain / d.hp * d.cost * .35;
+    u.fixing = !s.short && !(b.build > 0) && s.money >= cost;
+    if (u.fixing) { u.hp += gain; s.money -= cost; }
+    if (u.hp >= d.hp - .01) { // hotovo, vyjet ven
+      u.hp = d.hp; u.docked = u.fixing = false;
+      const out = freeSpot(s, u.kind, { x: at.x + .9, y: at.y + .9 }, s.units.filter(o => o !== u)) || at;
+      u.repairAt = null; u.path = [{ x: out.x, y: out.y }]; u.post = { x: out.x, y: out.y };
+    }
+    return;
+  }
+  if (u.entering) {
+    if (u.path.length) return;
+    u.entering = false;
+    if (dist(u, at) < .2) u.docked = true;
+    return;
+  }
+  const taken = s.units.some(o => o !== u && o.repairAt === u.repairAt && (o.docked || o.entering));
+  if (!taken && !(b.build > 0) && dist(u, at) <= 1.8) { u.entering = true; u.path = [{ x: at.x, y: at.y }]; }
+}
+// pošle stroje do opravny (bez zadané pole vybere nejbližší)
+function toRepair(s, units, tile) {
   let sent = 0;
   for (const u of units) {
-    if (!MACHINES.includes(u.kind)) continue;
-    const shop = nearest(buildings(s, UNIT[u.kind].water ? "lodenice" : "opravna").map(o => centre(o.i)), u, 1e3);
-    if (shop) { order(s, [u], shop.x, shop.y); sent++; }
+    const d = UNIT[u.kind];
+    if (!MACHINES.includes(u.kind) || u.hp >= d.hp) continue;
+    const shops = working(s, shopFor(u.kind)).map(o => o.i).filter(i => bay(s, i, u.kind));
+    const i = shops.includes(tile) ? tile : shops.sort((a, b) => dist(centre(a), u) - dist(centre(b), u))[0];
+    if (i === undefined) continue;
+    order(s, [u], centre(i).x, centre(i).y);
+    u.repairAt = i; sent++;
   }
   return sent;
 }
 
 function place(s, type, x, y) {
   const d = BUILD[type], t = tileAt(s, x, y), i = idx(Math.floor(x), Math.floor(y));
-  const ready = s.yard?.type === type && s.yard.left <= 0; // hotová z panelu je už zaplacená
-  if (s.over || !d || !t || !t.land || t.rock || t.near >= 0 || (!ready && s.money < d.cost) || !s.cfg.build.includes(type)) return false;
+  if (s.over || !d || !t || !t.land || t.rock || t.near >= 0 || s.money < d.cost || !s.cfg.build.includes(type) || (d.time && site(s))) return false;
   if (atLimit(s, type)) return false;
   if (d.coast && !isCoast(s, i)) return false;
   if (type === "hraz") {
@@ -953,9 +979,11 @@ function place(s, type, x, y) {
     if (t.b || t.ore) return false;
     t.b = { type, hp: d.hp, max: d.hp, cool: 0 };
   }
-  if (ready) s.yard = null; else s.money -= d.cost;
-  // k silu patří harvestr
-  if (type === "silo" && s.cfg.units.includes("harvestr") && harvesters(s).length < HARVEST.limit) spawnUnit(s, "harvestr", i);
+  s.money -= d.cost;
+  if (type !== "hraz") {
+    if (d.time) t.b.build = t.b.time = d.time;
+    else finishBuild(s, t, i);
+  }
   return true;
 }
 
@@ -1006,7 +1034,7 @@ function produce(s, dt, built) {
     const line = LINE[q.kind];
     if (busy.has(line)) continue;
     busy.add(line);
-    const d = UNIT[q.kind], homes = built.filter(o => o.t.b?.type === line);
+    const d = UNIT[q.kind], homes = built.filter(o => o.t.b?.type === line && !(o.t.b.build > 0));
     if (!homes.length || !canRecruit(s, q.kind)) { cancelUnit(s, q.kind); continue; }
     q.left -= dt * (1 + .5 * (homes.length - 1)) * (s.short ? .5 : 1);
     if (q.left > 0) continue;
@@ -1042,7 +1070,7 @@ function harvest(s, u, dt) {
     u.field = nearestOre(s, u, busy) ?? nearestOre(s, u, new Set());
   }
   if (load >= HARVEST.capacity || u.dump || (load > 0 && u.field == null)) {
-    const silo = nearest(buildings(s, "silo").map(o => centre(o.i)), u, 1e3);
+    const silo = nearest(working(s, "silo").map(o => centre(o.i)), u, 1e3);
     if (!silo) { u.wait = 1; return; }
     if (dist(u, silo) <= 1.7) { s.money += load; u.load = 0; u.dump = false; u.wait = .6; return; }
     const spot = freeSpot(s, u.kind, silo, []);
@@ -1132,12 +1160,13 @@ function order(s, units, x, y) {
     taken.push(spot);
     walkTo(s, u, spot);
     u.post = { x: spot.x, y: spot.y }; u.chasing = false;
+    u.repairAt = null; u.docked = u.entering = u.fixing = false; // nový rozkaz opravu ruší
   }
 }
 
 // hlubinná puma: po krátké chvíli vybuchne a zasáhne mloky i hnízda v okolí
 function dropBomb(s, x, y) {
-  if (s.over || !s.cfg.bombs || s.money < BOMB.cost || s.t < s.bombReady || !inside(Math.floor(x), Math.floor(y)) || !buildings(s, "lodenice").length) return false;
+  if (s.over || !s.cfg.bombs || s.money < BOMB.cost || s.t < s.bombReady || !inside(Math.floor(x), Math.floor(y)) || !working(s, "lodenice").length) return false;
   s.money -= BOMB.cost;
   s.bombReady = s.t + BOMB.cooldown;
   s.bombs.push({ x, y, ttl: BOMB.delay });
@@ -1302,7 +1331,7 @@ function step(s, dt) {
   s.short = short;
   s.left = s.left === undefined || (s.frame = (s.frame || 0) + 1) % 20 === 0 ? nearLeft(s) : s.left;
   s.aid = Math.round(2 * s.left); // pomoc od sousedů, dokud je z čeho
-  let income = 2 + s.aid + buildings(s, "tovarna").length * (short ? 1 : 2) + standing(s).length * (s.cfg.townIncome || 0);
+  let income = 2 + s.aid + working(s, "tovarna").length * (short ? 1 : 2) + standing(s).length * (s.cfg.townIncome || 0);
   if (s.trade) { income += tradeRate(s); s.arms += s.cfg.armsRate * dt; }
   s.money += income * dt;
 
@@ -1313,14 +1342,15 @@ function step(s, dt) {
 
   if (s.cfg.ships) moveShips(s, dt);
   erode(s, dt);
-  if (s.yard?.left > 0) s.yard.left -= dt * (short ? .5 : 1);
+  construct(s, dt);
   const works = buildings(s);
   produce(s, dt, works);
   repair(s, dt, works);
 
   // vojáci a čluny
   for (const u of s.units) {
-    if (u.kind === "harvestr") harvest(s, u, dt);
+    if (u.repairAt != null) { /* jede do opravny */ }
+    else if (u.kind === "harvestr") harvest(s, u, dt);
     else if (s.guard) guard(s, u, dt);
     const d = UNIT[u.kind];
     const next = u.path[0];
@@ -1334,7 +1364,7 @@ function step(s, dt) {
     }
     if (!d.water && !d.air && !tileAt(s, u.x, u.y).land && !tileAt(s, u.x, u.y).bridge) u.hp -= 40 * dt; // topí se
     u.cool -= dt;
-    if (d.dmg && u.cool <= 0) {
+    if (d.dmg && u.cool <= 0 && !u.docked) {
       let target = nearest(s.newts, u, d.range);
       if (!target && (d.water || d.air)) target = nearest(s.nests.filter(n => n.hp > 0), u, d.range + .5);
       if (target) {
@@ -1348,7 +1378,7 @@ function step(s, dt) {
   // děla a Praha
   for (const { t, i } of buildings(s)) {
     const d = t.b.type === "praha" ? { range: 3.5, dmg: 12 } : BUILD[t.b.type].town ? { range: 2.6, dmg: 5 } : BUILD[t.b.type]; // města se brání jen slabě
-    if (!d.range || (short && t.b.type === "delo")) continue; // bez proudu děla mlčí
+    if (!d.range || t.b.build > 0 || (short && t.b.type === "delo")) continue; // bez proudu děla mlčí
     t.b.cool -= dt;
     if (t.b.cool > 0) continue;
     const p = centre(i), target = nearest(s.newts, p, d.range);
@@ -1361,7 +1391,7 @@ function step(s, dt) {
     n.cool = (n.cool || 0) - dt;
     if (n.cool > 0) continue;
     // hnízdo pálí na všechny jednotky v dosahu najednou
-    for (const u of s.units) if (dist(u, n) <= 4.8) { shoot(s, n, u, ((s.cfg.nestDmg ?? 6) + s.waves) * (s.cfg.dmgScale ?? 1)); n.cool = .8; }
+    for (const u of s.units) if (!u.docked && dist(u, n) <= 4.8) { shoot(s, n, u, ((s.cfg.nestDmg ?? 6) + s.waves) * (s.cfg.dmgScale ?? 1)); n.cool = .8; }
   }
 
   // hlubinné pumy
@@ -1379,7 +1409,7 @@ function step(s, dt) {
   const goal = { x: s.praha.x + .5, y: s.praha.y + .5 };
   for (const m of s.newts) {
     m.cool -= dt;
-    const unit = nearest(s.units.filter(u => !flies(u.kind)), m, 1.2); // na vzducholodě nedosáhnou
+    const unit = nearest(s.units.filter(u => !flies(u.kind) && !u.docked), m, 1.2); // na vzducholodě nedosáhnou
     const power = (m.giant ? 2.5 : 1) * (s.cfg.dmgScale ?? 1);
     if (unit) { unit.hp -= (8 + menace(s) / 40) * power * dt; continue; }
     if (m.kind) { // sapér a mločí dělo jdou po nejbližší budově
@@ -1880,7 +1910,6 @@ function makeWorkshop() {
   for (const x of [-.08, .4]) for (const z of [-.34, -.1]) strut(g, steel, [x, .05, z], [x, .34, z], .035);
   box(g, "#2f6f86", .16, .34, -.22, .56, .035, .32);
   strut(g, "#f2c230", [.4, .05, .34], [.4, .56, .34], .045); strut(g, "#f2c230", [.4, .55, .34], [.08, .55, .14], .03); strut(g, "#23262a", [.08, .55, .14], [.08, .32, .14], .006);
-  box(g, "#57703a", .1, .07, .1, .26, .08, .18); box(g, "#465c30", .08, .15, .1, .12, .06, .12);
   part(g, "cyl", "#c0c6cc", -.3, .46, -.05, .14, .03, .14).rotation.x = Math.PI / 2; box(g, "#c0c6cc", -.3, .36, -.05, .03, .12, .03);
   for (const [x, z] of [[-.38, .3], [-.24, .36]]) crate(g, x, z, .09);
   return g;
@@ -2692,6 +2721,11 @@ function sync(dt) {
     const o = get(t.b, () => buildingModel(t.b.type, t.b.name), "building"), u = o.obj.userData;
     o.obj.position.set(x, 0, z);
     if (t.b.type === "praha") o.obj.scale.setScalar(1.3);
+    else o.obj.scale.y = t.b.build > 0 ? .12 + .88 * (1 - t.b.build / t.b.time) : 1;
+    if (t.b.build > 0) { // staveniště: jen prach, žádný kouř ani otáčení děla
+      if (dt && Math.random() < dt * 6) particle(x + Math.random() - .5, .1, z + Math.random() - .5, "#cbb98c", .12, .1, .3, 0, 1.4, .4, .2);
+      return;
+    }
     if (u.flag) u.flag.rotation.y = Math.sin(clock * 5) * .35;
     if (t.b.type === "elektrarna" && dt && Math.random() < dt * 4) particle(x + .26, .62, z - .2, "#f2f2f2", .2, .08, .28, 0, 2, .45, .25);
     if (u.smoke && dt && Math.random() < dt * 5) particle(x + u.smoke.x, u.smoke.y, z + u.smoke.z, "#c8c8c8", .1, .15, .45, 0, 2.2, .5, .25);
@@ -2863,7 +2897,7 @@ function syncCursor() {
   if (mode === "puma") { ring.visible = true; ring.position.set(hover.x, .1, hover.y); ring.scale.setScalar(BOMB.radius); return; }
   if (mode === "fix" || mode === "sell") { const b = tileAt(S, hover.x, hover.y).b; cursor.visible = true; cursor.position.set(Math.floor(hover.x) + .5, .08, Math.floor(hover.y) + .5); cursor.material.color.set(b ? (mode === "fix" ? "#3cff3c" : "#ffd94a") : "#ff2a2a"); return; }
   const x = Math.floor(hover.x), y = Math.floor(hover.y), t = S.tiles[idx(x, y)];
-  const ok = t.land && !t.ore && (!BUILD[mode].coast || isCoast(S, idx(x, y))) && (mode === "hraz" ? !t.dam : !t.b) && (S.yard?.type === mode || S.money >= BUILD[mode].cost);
+  const ok = t.land && !t.ore && (!BUILD[mode].coast || isCoast(S, idx(x, y))) && (mode === "hraz" ? !t.dam : !t.b) && !(BUILD[mode].time && site(S)) && S.money >= BUILD[mode].cost;
   cursor.visible = true; cursor.position.set(x + .5, .08, y + .5); cursor.material.color.set(ok ? "#3cff3c" : "#ff2a2a");
   if (BUILD[mode].range) { ring.visible = true; ring.position.set(x + .5, .1, y + .5); ring.scale.setScalar(BUILD[mode].range); }
 }
@@ -2939,8 +2973,14 @@ function drawOverlay() {
   for (const { t, i } of buildings(S)) if (t.b.fix) { const q = project(i % W + .5, Math.floor(i / W) + .5, 1.3); og.fillText("🔧", q.x, q.y); }
   for (const u of S.units) if (u.hp < UNIT[u.kind].hp && !sel.has(u.id)) {
     const q = project(u.x, u.y, altOf(u.kind, .3)); healthBar(q, u.hp / UNIT[u.kind].hp, 22);
-    if (u.fixing) og.fillText("🔧", q.x, q.y - 12);
+    if (u.fixing) { og.fillText("🔧", q.x, q.y - 12); if (Math.random() < .15) particle(u.x + Math.random() * .4 - .2, .3, u.y + Math.random() * .4 - .2, "#ffd060", .06, 0, .4, 0, 1.2, .25, .9); }
   }
+  S.tiles.forEach((t, i) => {
+    if (!(t.b?.build > 0)) return;
+    const q = project(i % W + .5, Math.floor(i / W) + .5, 1.1), done = 1 - t.b.build / t.b.time;
+    og.fillStyle = "#000c"; og.fillRect(q.x - 27, q.y - 8, 54, 11);
+    og.fillStyle = "#ffd94a"; og.fillRect(q.x - 25, q.y - 6, 50 * done, 7);
+  });
   marks = marks.filter(m => performance.now() - m.at < 700);
   for (const m of marks) { // kam míří poslední rozkaz
     const q = project(m.x, m.y, .1), k = (performance.now() - m.at) / 700;
@@ -3207,8 +3247,8 @@ const HELP = `<h3>Válka s mloky</h3>
 <b>Zvláštní mloci:</b> <i>sapéři</i> (se sudem) vyhazují budovy a hráze, zastřelte je dřív. <i>Mločí děla</i> (na voru) střílejí z dálky.<br>
 <b>Sousedé:</b> mloci jim postupně ukrajují zemi. Dokud drží, posílají vám peníze. Hory jsou neprůchodné, přes řeky vedou mosty.<br>
 <b>Obchod s mloky</b> vynáší a zpomaluje jejich útoky, ale vyzbrojuje je.<br>
-<b>Výroba:</b> klepněte na stavbu v panelu, počkejte na <i>HOTOVO</i> a pak ji umístěte. Jednotky se řadí do fronty, víc stejných budov vyrábí rychleji. Pravé tlačítko na ikoně zruší a vrátí peníze.<br>
-<b>Opravy:</b> <i>Opravit</i> (F) a klepnout na budovu; <i>Prodat</i> (D) vrátí půl ceny. Stroje se spravují samy u <i>opravny</i>, čluny u loděnice.<br>
+<b>Výroba:</b> vyberte stavbu, umístěte ji a ona se na místě postaví (vždy jen jedna najednou). Jednotky se řadí do fronty, víc stejných budov vyrábí rychleji. Pravé tlačítko na ikoně zruší a vrátí peníze.<br>
+<b>Opravy:</b> <i>Opravit</i> (F) a klepnout na budovu; <i>Prodat</i> (D) vrátí půl ceny. Poškozené stroje pošlete do <i>opravny</i> (klepnutím na ni nebo tlačítkem <i>Do opravny</i>), čluny k loděnici: vjedou dovnitř a po opravě vyjedou.<br>
 <b>Uhlí:</b> postavte <i>silo</i> poblíž černých ložisek, harvestr k němu dostanete zdarma a sám vozí peníze. Vyberte ho a klepněte na jiné ložisko, když ho chcete přesunout. Hlídejte ho před mloky.<br>
 <b>Velení:</b> Ctrl + číslo (1–5) uloží skupinu, číslo ji vybere, dvojí stisk na ni skočí kamerou, Shift + číslo ji přidá. Dvojklik na jednotku vybere všechny stejné, Shift + klepnutí přidává. <i>A</i> celá armáda, <i>S</i> stát, <i>G</i> stráž, <i>H</i> Praha. Shift + klepnutí v panelu verbuje po pěti, <i>Shromaždiště</i> určí, kam noví dojdou.<br>
 <b>Ukládání:</b> rozehraná hra se ukládá sama, v nabídce v ní můžete pokračovat. Obtížnost se volí v nabídce před začátkem.<br>
@@ -3239,7 +3279,6 @@ function clockFace(b, done, text) {
   s.hidden = done === null && !text;
   s.style.background = done === null || done >= 1 ? "none" : `conic-gradient(#0000 ${done * 360}deg, #000b 0)`;
   s.textContent = text;
-  b.classList.toggle("ready", text === "HOTOVO");
 }
 const HOTKEY = { "b-tovarna": "q", "b-kasarna": "w", "b-lodenice": "e", "b-delo": "r", "b-elektrarna": "t", "b-silo": "u", "b-hraz": "i", "b-opravna": "o",
   "u-vojak": "x", "u-clun": "c", "u-tank": "v", "u-plamen": "b", "u-houfnice": "n", "u-vzducholod": "m", "u-harvestr": "k" };
@@ -3264,20 +3303,18 @@ const UNIT_ICON = { vojak:[.68,.44,-.3], clun:[.82,.24,.25], tank:[.7,.2,-.4], p
 function makeIcons() {
 for (const [k, d] of Object.entries(BUILD)) if (!d.town)
   cameo("build", "b-" + k, d.name, d.cost, d.text, shot(buildingModel(k), ...ICON[k]),
-    () => {
-      const yard = S.yard;
-      if (!d.time) mode = mode === k ? null : k;                       // hráz se klade rovnou
-      else if (yard?.type === k && yard.left <= 0) mode = mode === k ? null : k;
-      else if (!yard) sfx(startBuild(S, k) ? "recruit" : "denied");
-      sel.clear();
-    },
+    () => { mode = mode === k ? null : k; sel.clear(); },
     b => {
       b.hidden = !S.cfg.build.includes(k);
-      const yard = S.yard, mine = yard?.type === k;
-      b.disabled = d.time ? (yard ? !mine : S.money < d.cost || atLimit(S, k)) : S.money < d.cost && mode !== k;
+      const busy = site(S), mine = busy?.b.type === k;
+      b.disabled = !mine && mode !== k && (S.money < d.cost || atLimit(S, k) || !!(d.time && busy));
       b.setAttribute("aria-pressed", mode === k);
-      clockFace(b, mine ? 1 - Math.max(0, yard.left) / yard.time : null, mine && yard.left <= 0 ? "HOTOVO" : "");
-      b.oncontextmenu ||= e => { e.preventDefault(); if (S.yard?.type === k && cancelBuild(S)) { mode = null; sfx("build"); refresh(); } };
+      clockFace(b, mine ? 1 - busy.b.build / busy.b.time : null, "");
+      b.oncontextmenu ||= e => { // pravé tlačítko zruší rozestavěnou a vrátí peníze
+        e.preventDefault();
+        const t = site(S);
+        if (t?.b.type === k) { const i = S.tiles.indexOf(t); if (sell(S, i % W, Math.floor(i / W))) { sfx("build"); refresh(); } }
+      };
     });
 for (const [k, d] of Object.entries(UNIT))
   cameo("train", "u-" + k, d.name, d.cost, `potřebuje: ${d.needs.map(n => BUILD[n].name).join(" a ")}`,
@@ -3470,7 +3507,12 @@ cv.onpointerup = e => {
     } else if (u) sel = new Set([u.id]);
     lastTap = u && { kind: u.kind, at: now };
     const chosen = S.units.filter(o => sel.has(o.id));
-    if (!u && chosen.length) {
+    const hit = tileAt(S, w.x, w.y);
+    const into = chosen.filter(o => MACHINES.includes(o.kind) && o.hp < UNIT[o.kind].hp && hit?.b?.type === shopFor(o.kind) && !(hit.b.build > 0));
+    if (!u && into.length) {
+      toRepair(S, into, idx(Math.floor(w.x), Math.floor(w.y)));
+      marks.push({ x: w.x, y: w.y, at: performance.now(), color: "#ffd94a" });
+    } else if (!u && chosen.length) {
       order(S, chosen, w.x, w.y);
       const foe = S.newts.some(m => dist(m, w) < 1.2) || S.nests.some(n => n.hp > 0 && dist(n, w) < 2);
       marks.push({ x: w.x, y: w.y, at: performance.now(), color: foe ? "#ff4a3a" : "#5cff6a" });

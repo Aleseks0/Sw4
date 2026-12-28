@@ -16,7 +16,7 @@ Hra v prohlížeči na motivy románu Karla Čapka. Žádná instalace, běží 
 
 **Mapy** mají sousední země (mloci je ukrajují), hory a řeky s mosty. **Divocí mloci** vylézají i mimo hnízda. **Obchod** vynáší a zpomaluje útoky, ale vyzbrojuje mloky.
 
-**Po vzoru C&C:** stavby se připravují v panelu a pak umisťují, jednotky se řadí do fronty, budovy lze opravit a prodat, stroje spraví opravna, proud je potřeba hlídat.
+**Po vzoru C&C:** stavby se po umístění chvíli staví, jednotky se řadí do fronty, budovy lze opravit a prodat, stroje spraví opravna, proud je potřeba hlídat.
 
 **Uhlí:** postavíte-li silo, harvestr sám těží na ložiscích a vozí peníze. Vzdálenější ložiska jsou bohatší.
 
